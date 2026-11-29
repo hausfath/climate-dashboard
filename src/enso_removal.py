@@ -41,9 +41,15 @@ def _fit_enso_coefficient(anom_key: tuple) -> tuple:
 
     oni = pd.read_csv(ONI_FILE)
     oni = oni[~oni['is_forecast']][['year', 'month', 'oni']]
-    oni['oni_lag'] = oni['oni'].shift(LAG_MONTHS)
-    mo = mo.merge(oni[['year', 'month', 'oni_lag']], on=['year', 'month'],
-                  how='left')
+    # Lag by calendar month, not by row: month m takes the ONI of m - LAG.
+    # A row-wise shift() stops at the last observed ONI month, which left
+    # the newest LAG_MONTHS months of temperature with no ENSO component
+    # (Oct-Nov 2026 were published unadjusted until 2026-11-29).
+    idx = oni['year'].to_numpy() * 12 + (oni['month'].to_numpy() - 1) + LAG_MONTHS
+    lagged = pd.DataFrame({'year': idx // 12, 'month': idx % 12 + 1,
+                           'oni_lag': oni['oni'].to_numpy()})
+    lagged = lagged.drop_duplicates(['year', 'month'], keep='last')
+    mo = mo.merge(lagged, on=['year', 'month'], how='left')
 
     fit = mo[(mo['year'] >= FIT_START_YEAR)].dropna(subset=['anom', 'oni_lag'])
     t = fit['year'] + (fit['month'] - 0.5) / 12
