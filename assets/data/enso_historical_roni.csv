@@ -1,5 +1,5 @@
 # Historical ENSO record and current forecast — RONI (relative Nino 3.4)
-# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-11-29
+# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-11-30
 # Observed monthly index back to 1990 (NOAA, with OISSTv2.1 monthly means overlaid for recent months), plus the multi-model weighted-median forecast with its 25th-75th percentile band (months with fewer than 4 models dropped).
 # Forecast months that already verify are shown as observed (is_forecast=False).
 # All values in degrees Celsius unless a column says otherwise. Load with pandas.read_csv(..., comment='#').
@@ -448,11 +448,11 @@ date,is_forecast,observed_c,forecast_median_c,forecast_q25_c,forecast_q75_c,n_mo
 2026-10-01,False,2.6878,,,,0
 2026-11-01,True,,2.9796,2.8371,3.4842,12
 2026-12-01,True,,3.1412,2.9193,3.6851,14
-2027-01-01,True,,3.1465,2.8060,3.3758,14
-2027-02-01,True,,2.6663,2.2393,3.0582,14
-2027-03-01,True,,1.9629,1.5306,2.4737,14
-2027-04-01,True,,1.5142,0.9970,2.0922,14
-2027-05-01,True,,1.1499,0.6024,1.5186,7
-2027-06-01,True,,0.6808,0.0356,1.2514,7
-2027-07-01,True,,-0.0848,-0.9537,0.3700,6
-2027-08-01,True,,-0.6339,-1.5090,0.2326,4
+2027-01-01,True,,3.1465,2.8066,3.3758,14
+2027-02-01,True,,2.6663,2.2455,3.0582,14
+2027-03-01,True,,1.9643,1.5322,2.4737,14
+2027-04-01,True,,1.5142,0.9917,2.0922,14
+2027-05-01,True,,1.1491,0.5940,1.5186,7
+2027-06-01,True,,0.6545,0.0298,1.2486,7
+2027-07-01,True,,-0.0922,-0.9232,0.3447,6
+2027-08-01,True,,-0.7979,-1.5090,0.2072,4
