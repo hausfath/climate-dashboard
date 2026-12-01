@@ -1,5 +1,5 @@
 # Forecast peak intensity — RONI (relative Nino 3.4): each ensemble member's Jul 2026-Feb 2027 peak
-# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-11-30
+# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-01
 # peak_c: the member's maximum monthly value over Jul 2026-Feb 2027, using observed values for completed months and the forecast after them; peak_month: when it occurs; peak_observed: True when the forecast never exceeds the observed peak. Members must run through at least Dec 2026 to be included; a member whose forecast ends in Dec can miss a Jan-Feb peak.
 # Dashboard statistics weight every model equally regardless of ensemble size.
 # All values in degrees Celsius unless a column says otherwise. Load with pandas.read_csv(..., comment='#').
@@ -572,17 +572,21 @@ NCAR-CESM1,ens_009,3.2203,2027-01,False
 NCAR-CESM1,ens_010,3.1103,2027-01,False
 SINTEX-F,N1K1,3.7754,2026-12,False
 SINTEX-F,N1K1V,3.4612,2026-12,False
+SINTEX-F,N1K1hi,3.6460,2026-12,False
 SINTEX-F,N1K1hiV,3.4910,2026-12,False
 SINTEX-F,N1K2,3.3771,2026-12,False
 SINTEX-F,N1K2V,3.6633,2026-12,False
+SINTEX-F,N1K2hi,3.6666,2026-12,False
 SINTEX-F,N1K2hiV,3.2661,2026-12,False
 SINTEX-F,N2K1,3.6121,2027-01,False
+SINTEX-F,N2K1V,3.6566,2026-12,False
 SINTEX-F,N2K1hi,4.0244,2026-12,False
 SINTEX-F,N2K1hiV,3.3816,2026-12,False
 SINTEX-F,N2K2,3.3606,2026-12,False
 SINTEX-F,N2K2V,3.5192,2026-12,False
 SINTEX-F,N2K2hi,3.5084,2026-12,False
 SINTEX-F,N2K2hiV,3.6217,2026-12,False
+SINTEX-F,N3K1,3.6665,2026-12,False
 SINTEX-F,N3K1V,3.7186,2026-12,False
 SINTEX-F,N3K1hi,3.6124,2027-01,False
 SINTEX-F,N3K1hiV,3.2926,2026-12,False

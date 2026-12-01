@@ -1,17 +1,17 @@
 # Annual global mean surface temperature anomaly (ERA5)
-# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-11-30
+# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-01
 # Calendar-year means of the daily anomalies vs preindustrial 1850-1900; the current year is a year-to-date mean. Complete years match the C3S annual values (day-weighted, offset 0.88) to 0.0003 degC.
 # ENSO-removed column as in timeseries_daily.csv.
 # Source: ECMWF ERA5 via Copernicus Climate Pulse.
 # All values in degrees Celsius unless a column says otherwise. Load with pandas.read_csv(..., comment='#').
 year,annual_mean_c,annual_mean_enso_removed_c,n_days,status
 1940,0.1943,0.1407,366,complete
-1941,0.2387,0.1324,365,complete
+1941,0.2387,0.1323,365,complete
 1942,0.1488,0.1328,365,complete
 1943,0.1535,0.2329,365,complete
 1944,0.3448,0.3621,366,complete
 1945,0.2069,0.2661,365,complete
-1946,0.2089,0.2481,365,complete
+1946,0.2089,0.2482,365,complete
 1947,0.2537,0.2731,365,complete
 1948,0.1924,0.1923,366,complete
 1949,0.2257,0.2563,365,complete
@@ -21,10 +21,10 @@ year,annual_mean_c,annual_mean_enso_removed_c,n_days,status
 1953,0.3074,0.2633,365,complete
 1954,0.1102,0.1197,365,complete
 1955,0.0933,0.1663,365,complete
-1956,0.0326,0.1224,366,complete
+1956,0.0326,0.1225,366,complete
 1957,0.2819,0.2477,365,complete
 1958,0.3479,0.2488,365,complete
-1959,0.3131,0.2875,365,complete
+1959,0.3131,0.2874,365,complete
 1960,0.2669,0.2587,366,complete
 1961,0.3427,0.3442,365,complete
 1962,0.2823,0.2986,365,complete
@@ -40,7 +40,7 @@ year,annual_mean_c,annual_mean_enso_removed_c,n_days,status
 1972,0.2859,0.2701,366,complete
 1973,0.3875,0.3566,365,complete
 1974,0.1141,0.2372,365,complete
-1975,0.1370,0.2254,365,complete
+1975,0.1370,0.2255,365,complete
 1976,0.0683,0.1318,366,complete
 1977,0.3550,0.3016,365,complete
 1978,0.2959,0.2808,365,complete
@@ -49,8 +49,8 @@ year,annual_mean_c,annual_mean_enso_removed_c,n_days,status
 1981,0.6162,0.6405,365,complete
 1982,0.4170,0.3790,365,complete
 1983,0.6108,0.4895,365,complete
-1984,0.3992,0.4588,366,complete
-1985,0.3597,0.4370,365,complete
+1984,0.3992,0.4589,366,complete
+1985,0.3597,0.4371,365,complete
 1986,0.4468,0.4562,365,complete
 1987,0.6027,0.4842,365,complete
 1988,0.6350,0.6537,366,complete
@@ -65,7 +65,7 @@ year,annual_mean_c,annual_mean_enso_removed_c,n_days,status
 1997,0.7138,0.6658,365,complete
 1998,0.9008,0.8040,365,complete
 1999,0.6314,0.7459,365,complete
-2000,0.6264,0.7256,366,complete
+2000,0.6264,0.7257,366,complete
 2001,0.7890,0.8318,365,complete
 2002,0.8849,0.8688,365,complete
 2003,0.8727,0.8288,365,complete
@@ -80,8 +80,8 @@ year,annual_mean_c,annual_mean_enso_removed_c,n_days,status
 2012,0.9198,0.9570,366,complete
 2013,0.9473,0.9700,365,complete
 2014,0.9881,0.9866,365,complete
-2015,1.1366,1.0295,365,complete
-2016,1.3181,1.1928,366,complete
+2015,1.1366,1.0294,365,complete
+2016,1.3181,1.1927,366,complete
 2017,1.2234,1.2274,365,complete
 2018,1.1444,1.1723,365,complete
 2019,1.2802,1.2057,365,complete
@@ -91,4 +91,4 @@ year,annual_mean_c,annual_mean_enso_removed_c,n_days,status
 2023,1.4828,1.4688,365,complete
 2024,1.5991,1.5007,366,complete
 2025,1.4715,1.4953,365,complete
-2026,1.5634,1.5229,332,year_to_date
+2026,1.5654,1.5244,333,year_to_date
