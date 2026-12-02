@@ -153,6 +153,20 @@ def _resolve_constraints(centre: str, year: int, month: int) -> dict:
     return data
 
 
+def _month_published(centre: str, year: int, month: int) -> bool | None:
+    """Whether CDS lists any system for this centre/init month. None when the
+    constraints lookup failed (caller should then attempt the retrieve).
+
+    Before the monthly release (the 10th, 12 UTC) the constraints payload
+    comes back with empty lists; submitting a retrieve anyway is either
+    rejected by MARS ("Restricted access") or sits queued until our timeout,
+    which cost ~2 h per workflow run on the 1st-9th of each month."""
+    c = _resolve_constraints(centre, year, month)
+    if "system" not in c:
+        return None
+    return bool(c["system"])
+
+
 def _resolve_system(centre: str, year: int, month: int, configured_system: str) -> str:
     """Return the correct system version for a centre/year/month combo.
 
@@ -401,6 +415,10 @@ def _fetch_c3s_month(
             continue
 
         centre = model_info["originating_centre"]
+        if _month_published(centre, year, month) is False:
+            logger.info("C3S %s: %d-%02d not yet published on CDS, skipping",
+                        model_name, year, month)
+            continue
         system = _resolve_system(centre, year, month, model_info["system"])
         logger.info("Fetching C3S %s (system %s, %s)...",
                      model_name, system, product_type)
@@ -539,6 +557,18 @@ def save_c3s(force: bool = False) -> pd.DataFrame:
     if not force and out_path.exists():
         logger.info("C3S data for %s already exists, skipping", today_str)
         return pd.read_csv(out_path)
+
+    # Nothing new upstream: no centre has published this month's run yet, so
+    # a fetch could only re-download last month's files (~30 min via CDS).
+    existing_csvs = sorted(out_dir.glob("*.csv"))
+    today = date.today()
+    if existing_csvs and all(
+        _month_published(m["originating_centre"], today.year, today.month) is False
+        for m in C3S_MODELS.values()
+    ):
+        logger.info("C3S: %d-%02d run not yet published by any centre, keeping %s",
+                    today.year, today.month, existing_csvs[-1].name)
+        return pd.read_csv(existing_csvs[-1])
 
     df = fetch_c3s(include_members=True)
     if df.empty:
