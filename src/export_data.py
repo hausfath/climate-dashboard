@@ -197,7 +197,12 @@ def export_monthly_projection(df: pd.DataFrame) -> None:
         out[col] = np.where(cur, proj.get(k, np.nan), np.nan)
     out["method"] = np.where(cur, proj.get("method", ""), "")
 
-    if proj.get("method") == "ec46_blend":
+    if proj.get("complete"):
+        method_note = (
+            f"All {proj.get('days_in', '?')} days of the month are observed: projected_c "
+            "is the mean of the daily values and the quantile columns equal it "
+            "(no forecast days remain). The latest days may still be preliminary.")
+    elif proj.get("method") == "ec46_blend":
         method_note = (
             f"Projection: median and calibrated quantiles of the ECMWF EC46 "
             f"46-day ensemble ({proj.get('n_members', '?')} members, init "

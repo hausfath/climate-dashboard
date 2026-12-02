@@ -717,6 +717,29 @@ def calculate_monthly_prediction(df: pd.DataFrame, target_month: int, target_yea
 
 
 def get_monthly_projection(df_adj: pd.DataFrame) -> dict:
+    """Monthly projection, with the interval collapsed once every day of the
+    month has been observed (see _get_monthly_projection for the methods).
+
+    A complete month has nothing left to forecast: the blend's model-error
+    terms do not shrink to zero with no days remaining (Nov 2026 showed
+    2.03-2.07 with all 30 days in), so the quantiles are pinned to the
+    observed mean and 'complete' is set for the display surfaces.
+    """
+    import calendar as _cal
+    res = _get_monthly_projection(df_adj)
+    n_days = _cal.monthrange(int(res['year']), int(res['month']))[1]
+    if res.get('mtd_avg') is not None and res.get('days_in') == n_days:
+        v = float(res['mtd_avg'])
+        res.update({'complete': True, 'prediction': v, 'lo95': v, 'hi95': v,
+                    'lo50': v, 'hi50': v, 'days_remaining': 0,
+                    # tiny, not zero: rank_probabilities divides by it
+                    'sigma_total': 1e-9})
+        if 'quantiles' in res:
+            res['quantiles'] = {k: v for k in res['quantiles']}
+    return res
+
+
+def _get_monthly_projection(df_adj: pd.DataFrame) -> dict:
     """Monthly projection: EC46 ensemble blend when usable, regression
     fallback otherwise (fetch failure, stale init, failed sanity gate).
 
@@ -788,6 +811,7 @@ def create_monthly_projection_plot(df: pd.DataFrame, dark_mode: bool = False) ->
     lo50, hi50 = proj.get('lo50'), proj.get('hi50')
     method_tag = ('EC46 blend' if proj['method'] == 'ec46_blend'
                   else 'persistence')
+    complete = bool(proj.get('complete'))
 
     # Calculate historical monthly averages for this month
     month_data = df_adj[df_adj['date'].dt.month == target_month]
@@ -814,7 +838,18 @@ def create_monthly_projection_plot(df: pd.DataFrame, dark_mode: bool = False) ->
     # Prediction + month-to-date markers. Their values ride in the legend
     # entries (legend box sits in the empty upper-left corner), so no
     # annotations need to fight the line for space.
-    if predicted_value is not None and lo95 is not None:
+    if complete and predicted_value is not None:
+        # Every day observed: plain marker, no interval, no month-to-date twin
+        fig.add_trace(go.Scatter(
+            x=[target_year], y=[predicted_value], mode='markers',
+            name=(f'{month_name} {target_year}: {predicted_value:.2f}°C '
+                  f'· all {days_so_far} days observed'),
+            legendrank=2,
+            marker=dict(color=theme['prediction_color'], size=12, symbol='circle'),
+            hovertemplate=(f'{month_name} {target_year}<br>{predicted_value:.2f}°C '
+                           f'(all {days_so_far} days observed)<extra></extra>')
+        ))
+    elif predicted_value is not None and lo95 is not None:
         # 25–75% inner bar (thicker, no legend entry of its own)
         if lo50 is not None:
             fig.add_trace(go.Scatter(
@@ -2201,7 +2236,9 @@ def create_statistics_cards(df: pd.DataFrame) -> dict:
         'month_prediction': f"{pred:+.2f}°C" if pred is not None else "N/A",
         'month_error': (f"({_m_lo95:+.2f} to {_m_hi95:+.2f})"
                         if _m_lo95 is not None and _m_hi95 is not None
+                        and not _mproj.get('complete')
                         else ""),
+        'month_complete': bool(_mproj.get('complete')),
         'month_method': _mproj.get('method', 'persistence'),
         'month_days': days,
         'month_rank': month_rank_str,
@@ -2579,10 +2616,12 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
                 " for this calendar day"]
                if stats.get('daily_rank') else f"Absolute: {stats['latest_temp']}"),
               href='#sec-now', title='Jump to section 01 · Right now'),
-        L.kpi(f"{stats['month_name']} projection",
+        L.kpi((f"{stats['month_name']} · complete" if stats.get('month_complete')
+               else f"{stats['month_name']} projection"),
               [stats['month_prediction'],
                html.Small(f" {stats['month_error']}")],
-              ([f"{stats['month_days']} days in · est. rank ",
+              ([(f"all {stats['month_days']} days · rank " if stats.get('month_complete')
+                 else f"{stats['month_days']} days in · est. rank "),
                 html.Span(stats['month_rank'], className='rank')] +
                ([f" ({stats['month_rank_range']})"]
                 if stats.get('month_rank_range')
@@ -2690,11 +2729,17 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
                         img_id='monthly-projections-img',
                         img_src='/assets/images/monthly_projections_dark.png',
                         graph_id='monthly-projection', graph_height=460,
-                        caption=[f"Projected {stats['month_name']}: ",
+                        caption=[(f"{stats['month_name']} (all days observed): "
+                                  if stats.get('month_complete')
+                                  else f"Projected {stats['month_name']}: "),
                                  html.B(f"{stats['month_prediction']} {stats['month_error']}"),
-                                 (f" — est. rank {stats['month_rank']}"
+                                 (f" — {'' if stats.get('month_complete') else 'est. '}"
+                                  f"rank {stats['month_rank']}"
                                   if stats.get('month_rank') else ""),
-                                 (". Median and 5–95% range from the ECMWF "
+                                 (". Mean of the ERA5 daily values; the "
+                                  "latest days may still be preliminary."
+                                  if stats.get('month_complete') else
+                                  ". Median and 5–95% range from the ECMWF "
                                   "EC46 ensemble blended with month-to-date "
                                   "observations."
                                   if stats.get('month_method') == 'ec46_blend'
