@@ -66,10 +66,12 @@ def export_timeseries(df: pd.DataFrame) -> None:
     """Main timeseries panel: daily + annual files, each with observed and
     ENSO-removed columns (covers all four toggle states with two files)."""
     from src.dashboard import adjust_anomalies_to_preindustrial
-    from src.enso_removal import remove_enso
+    from src.enso_removal import (remove_enso, enso_component_by_month,
+                                  MEAN_LAG_MONTHS)
 
     adj = adjust_anomalies_to_preindustrial(df).sort_values("date")
     rm = remove_enso(adj)
+    _, enso_coef = enso_component_by_month(adj)
 
     daily = pd.DataFrame({
         "date": adj["date"].dt.strftime("%Y-%m-%d"),
@@ -83,8 +85,11 @@ def export_timeseries(df: pd.DataFrame) -> None:
            "Daily global mean surface temperature anomaly (ERA5, 1940-present)",
            ["Anomalies vs preindustrial 1850-1900 (ERA5 1991-2020 climatology "
             "plus the C3S day-by-day preindustrial offset).",
-            "ENSO-removed columns subtract the lagged-ONI ENSO component "
-            "(~0.1 degC per unit ONI at ~3-month lag); trend untouched.",
+            "ENSO-removed columns subtract the ENSO component: ONI through "
+            f"an exponential lag kernel ({MEAN_LAG_MONTHS:.0f}-month mean lag, "
+            f"{enso_coef:.2f} degC per unit ONI in total); trend untouched. "
+            "Method changed 2026-12-02 (previously a single 3-month lag, "
+            "~0.1 degC per unit ONI).",
             "rolling_365d columns are 365-day centered means.",
             "Source: ECMWF ERA5 via Copernicus Climate Pulse."])
 

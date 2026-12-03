@@ -287,7 +287,8 @@ def create_time_series_plot(df: pd.DataFrame, dark_mode: bool = False,
 
     resolution: 'daily' (daily trace + 365-day mean) or 'annual' (calendar-
     year means, current partial year as an open YTD marker).
-    enso_removed: subtract the lagged-ONI ENSO component (src.enso_removal).
+    enso_removed: subtract the ENSO component (ONI through an exponential
+    lag kernel; src.enso_removal).
     """
     theme = get_theme(dark_mode)
 
@@ -3851,11 +3852,16 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
             cap = ["Grey: daily anomalies. The ", html.B("365-day average"),
                    " smooths out weather and the seasonal cycle."]
         if removed:
+            from src.enso_removal import (enso_component_by_month,
+                                          MEAN_LAG_MONTHS)
+            _, enso_coef = enso_component_by_month(
+                adjust_anomalies_to_preindustrial(_df))
             cap += [
                 " The ", html.B("ENSO removed"), " view subtracts the "
-                "temperature response to El Niño/La Niña (≈0.1°C per unit "
-                "ONI at a ≈3-month lag, consistent with published "
-                "estimates); the long-term trend is untouched. Dips in "
+                "estimated temperature response to El Niño/La Niña: "
+                f"≈{enso_coef:.2f}°C per unit ONI in total, building up "
+                f"over the following months (≈{MEAN_LAG_MONTHS:.0f}-month "
+                "mean lag). The long-term trend is untouched. Dips in "
                 "1964, 1983 and 1992 are volcanic cooling, which is not "
                 "removed.",
             ]
