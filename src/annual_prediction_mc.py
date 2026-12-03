@@ -30,6 +30,14 @@ def load_enso_future_members(year: int, current_month: int) -> pd.DataFrame:
     Only members with a forecast for *every* future month are kept, so the
     per-member mean is comparable across the ensemble.
     """
+    if current_month >= 12:
+        # No months remain, so the regression's enso_future feature is the
+        # constant 0.0 for every year. One zero member makes the Monte Carlo
+        # reduce to the regression residual spread.
+        return pd.DataFrame(
+            [{"model": "none", "member_id": "none", "enso_future": 0.0}]
+        )
+
     sys.path.insert(0, str(DASHBOARD))
     sys.path.insert(0, str(DASHBOARD / "ENSO"))
     from enso_forecast.normalize import load_all_forecasts
@@ -44,9 +52,6 @@ def load_enso_future_members(year: int, current_month: int) -> pd.DataFrame:
         pd.Period(f"{year}-{m:02d}", "M")
         for m in range(current_month + 1, 13)
     ]
-    if not future_periods:
-        return pd.DataFrame(columns=["model", "member_id", "enso_future"])
-
     members = members[members["period"].isin(future_periods)]
     members = members.dropna(subset=["nino34_anom"])
     pivot = members.pivot_table(
