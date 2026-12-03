@@ -1,5 +1,5 @@
 # How the 2026 annual projection has evolved (daily)
-# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-02
+# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-03
 # Each row is the projection issued on that date, from data available through that date; anomalies vs preindustrial 1850-1900.
 # ci95 columns are the projection +/- 2 sigma.
 # All values in degrees Celsius unless a column says otherwise. Load with pandas.read_csv(..., comment='#').
@@ -338,3 +338,4 @@ date,projected_annual_c,sigma_c,ci95_lo_c,ci95_hi_c,ytd_mean_c
 2026-11-28,1.6031,0.0200,1.5631,1.6431,1.5634
 2026-11-29,1.6036,0.0200,1.5636,1.6436,1.5654
 2026-11-30,1.6045,0.0200,1.5645,1.6445,1.5673
+2026-12-01,1.5991,0.0200,1.5591,1.6391,1.5691
