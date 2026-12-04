@@ -183,6 +183,26 @@ HIST_COLORS = {
     'dark':  'rgba(255, 107, 107, 0.65)',
 }
 
+# One hue per CMIP generation on the trend-distribution panel (validated for
+# colour-vision deficiency on both surfaces; the x-axis labels carry identity
+# too). CMIP6 keeps the teal used for the model ensemble elsewhere on the tab.
+GEN_COLORS = {
+    'light': {'cmip3': '#2e6fc9', 'cmip5': '#b97a12', 'cmip6': '#0f9d94'},
+    'dark':  {'cmip3': '#5b9cf5', 'cmip5': '#d39a2e', 'cmip6': '#38c2a8'},
+}
+
+OBS_TITLES = {
+    'hadcrut5': 'HadCRUT5', 'gistemp': 'GISTEMP', 'noaa': 'NOAA',
+    'berkeley': 'Berkeley Earth', 'copernicus': 'ERA5', 'jra3q': 'JRA-3Q',
+}
+
+
+def _rgba(hex_color: str, alpha: float) -> str:
+    h = hex_color.lstrip('#')
+    r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+    return f'rgba({r}, {g}, {b}, {alpha})'
+
+
 # Consolidated observations: one warm-hued median line + min–max band across
 # the six datasets, against the teal model ensemble.
 OBS_MEDIAN_COLORS = {'light': '#d64541', 'dark': '#ff6b6b'}
@@ -508,39 +528,198 @@ def bridge_with_daily_era5(obs_df: pd.DataFrame,
 
 
 # ── Trend calculations ─────────────────────────────────────────────────────────
+#
+# Model trends use every joined historical + scenario run of every model
+# (data/cmip/esgf/, annual global-mean tas from ESGF/Pangeo; same archive and
+# estimator as the AR7 WGI Chapter 2 trend figure):
+#   - OLS slope on annual means;
+#   - whole-window rule: a run enters a window only if every year is present;
+#   - run r of model i is weighted 1/(n_i * K), with n_i the model's run count
+#     and K the number of models in that window, so each model carries equal
+#     total weight however many runs it submitted; percentiles are weighted.
+# Observed trends use annual means of each record. The current year enters as
+# its year-to-date mean once MIN_YTD_MONTHS months are in; before that the
+# windows end in the last complete year.
+
+ESGF_DIR = DATA_DIR / 'esgf'
+GEN_ORDER = ('cmip3', 'cmip5', 'cmip6')
+GEN_LABELS = {'cmip3': 'CMIP3', 'cmip5': 'CMIP5', 'cmip6': 'CMIP6'}
+TREND_START = 1970          # first start year for the long window / explorer
+MIN_TREND_YEARS = 15        # shortest window shown
+MIN_YTD_MONTHS = 9          # months needed before the current year is used
+RANK_BOOT_N, RANK_BOOT_SEED = 2000, 26
+
+_RUNS_CACHE: dict = {}
+
+
+def load_cmip_runs(gen: str) -> pd.DataFrame:
+    """Annual global-mean tas (°C) for every joined run of a generation:
+    year index, one column per run named ``MODEL__member``."""
+    gen = gen.lower()
+    if gen not in _RUNS_CACHE:
+        path = ESGF_DIR / f'{gen}_annual_tas.csv'
+        if not path.exists():
+            logger.warning(f"CMIP all-runs file not found: {path}")
+            _RUNS_CACHE[gen] = pd.DataFrame()
+        else:
+            df = pd.read_csv(path, index_col='year')
+            df.index = df.index.astype(int)
+            _RUNS_CACHE[gen] = df.sort_index()
+            logger.info(f"Loaded {gen} runs: {df.shape[1]} runs, "
+                        f"{run_models(df.columns).nunique()} models")
+    return _RUNS_CACHE[gen]
+
+
+def run_models(runs) -> pd.Series:
+    """Model name for each run label (``MODEL__member`` → ``MODEL``)."""
+    runs = pd.Index(runs)
+    return pd.Series([r.split('__')[0] for r in runs], index=runs)
+
+
+def c_weights(models: pd.Series) -> pd.Series:
+    """Run weights 1/(n_i * K): equal total weight per model."""
+    n_i = models.map(models.value_counts())
+    return 1.0 / (n_i * models.nunique())
+
+
+def weighted_quantile(x, q, w=None) -> np.ndarray:
+    """Weighted quantiles (q in 0–100) from the midpoint-interpolated weighted
+    ECDF (Hazen positions when the weights are equal)."""
+    x = np.asarray(x, float)
+    w = np.ones_like(x) if w is None else np.asarray(w, float)
+    o = np.argsort(x)
+    x, w = x[o], w[o]
+    c = (np.cumsum(w) - 0.5 * w) / w.sum()
+    return np.interp(np.asarray(q, float) / 100.0, c, x)
+
+
+def obs_annual_means(obs_df: pd.DataFrame) -> pd.DataFrame:
+    """Annual means of each record (year index, OBS_COLS columns). A past year
+    needs all 12 months; the latest year in the file is kept as a year-to-date
+    mean when it has at least MIN_YTD_MONTHS months."""
+    cols = [c for c in OBS_COLS if c in obs_df.columns]
+    by_year = obs_df.groupby(obs_df['date'].dt.year)[cols]
+    means, counts = by_year.mean(), by_year.count()
+    last = int(means.index.max())
+    need = pd.Series(12, index=means.index)
+    need.loc[last] = MIN_YTD_MONTHS
+    return means.where(counts.ge(need, axis=0))
+
+
+def trend_end_year(obs_ann: pd.DataFrame) -> int:
+    """Latest year for which at least half of the records have an annual
+    (or sufficiently complete year-to-date) mean."""
+    ok = obs_ann.notna().sum(axis=1) >= max(1, obs_ann.shape[1] // 2)
+    return int(ok[ok].index.max())
+
+
+def end_year_is_partial(obs_df: pd.DataFrame, end_year: int) -> bool:
+    """True when the window end year is a year-to-date mean."""
+    cols = [c for c in OBS_COLS if c in obs_df.columns]
+    n = obs_df.loc[obs_df['date'].dt.year == end_year, cols].count()
+    return bool((n < 12).any())
+
+
+def annual_trends(annual_df: pd.DataFrame, y0: int, y1: int) -> pd.Series:
+    """OLS trend (°C/decade) over y0..y1 inclusive for every column that has
+    all years of the window."""
+    years = np.arange(y0, y1 + 1)
+    sub = annual_df.reindex(years)
+    keep = sub.columns[sub.notna().all(axis=0)]
+    if len(keep) == 0:
+        return pd.Series(dtype=float)
+    x = years - years.mean()
+    v = sub[keep].values
+    slope = (x[:, None] * (v - v.mean(0))).sum(0) / (x ** 2).sum()
+    return pd.Series(slope * 10.0, index=keep)
+
+
+def standard_windows(end_year: int) -> list:
+    """The three windows shown on the cards and the distribution panel."""
+    return [
+        ('since_1970', 'Since 1970', TREND_START, end_year),
+        ('past_30', 'Past 30 years', end_year - 29, end_year),
+        ('past_15', 'Past 15 years', end_year - 14, end_year),
+    ]
+
+
+def obs_rank(trends, weights, obs_vals) -> float:
+    """Weighted share of model runs warming more slowly than observed,
+    averaged over the observational records (0–1)."""
+    t, w = np.asarray(trends, float), np.asarray(weights, float)
+    obs_vals = np.asarray(obs_vals, float)
+    if t.size == 0 or obs_vals.size == 0:
+        return np.nan
+    below = (t[:, None] < obs_vals[None, :]).mean(axis=1)
+    return float(np.sum(w * below) / np.sum(w))
+
+
+def window_stats(runs: pd.DataFrame, obs_ann: pd.DataFrame,
+                 y0: int, y1: int) -> dict:
+    """Model and observed trend statistics for one window."""
+    tr = annual_trends(runs, y0, y1)
+    models = run_models(tr.index)
+    w = c_weights(models) if len(tr) else pd.Series(dtype=float)
+    obs_tr = annual_trends(obs_ann, y0, y1)
+    out = {
+        'y0': y0, 'y1': y1,
+        'trends': tr, 'models': models, 'weights': w,
+        'n_runs': int(len(tr)), 'n_models': int(models.nunique()),
+        'obs': obs_tr.to_dict(),
+        'obs_median': float(obs_tr.median()) if len(obs_tr) else np.nan,
+        'obs_min': float(obs_tr.min()) if len(obs_tr) else np.nan,
+        'obs_max': float(obs_tr.max()) if len(obs_tr) else np.nan,
+    }
+    if len(tr):
+        q = weighted_quantile(tr.values, [5, 17, 50, 83, 95], w.values)
+        out.update(p05=q[0], p17=q[1], p50=q[2], p83=q[3], p95=q[4],
+                   mean=float(np.average(tr.values, weights=w.values)),
+                   model_means=tr.groupby(models).mean(),
+                   model_counts=models.value_counts(),
+                   rank=obs_rank(tr.values, w.values, obs_tr.values))
+    else:
+        out.update(p05=np.nan, p17=np.nan, p50=np.nan, p83=np.nan, p95=np.nan,
+                   mean=np.nan, model_means=pd.Series(dtype=float),
+                   model_counts=pd.Series(dtype=int), rank=np.nan)
+    return out
+
+
+def obs_rank_interval(stats: dict, n_boot: int = RANK_BOOT_N,
+                      seed: int = RANK_BOOT_SEED) -> tuple:
+    """90% interval on the observed rank from a two-stage bootstrap: resample
+    models with replacement, then each drawn model's runs. Covers which
+    models exist and the internal variability within each; the observational
+    records are held fixed."""
+    tr, models = stats['trends'], stats['models']
+    obs_vals = np.array(list(stats['obs'].values()), float)
+    if len(tr) == 0 or obs_vals.size == 0:
+        return (np.nan, np.nan)
+    below = (tr.values[:, None] < obs_vals[None, :]).mean(axis=1)
+    groups = [below[(models == m).values] for m in pd.unique(models)]
+    K = len(groups)
+    rng = np.random.default_rng(seed)
+    reps = np.empty(n_boot)
+    for b in range(n_boot):
+        tot = 0.0
+        for k in rng.integers(0, K, K):
+            g = groups[k]
+            tot += g[rng.integers(0, g.size, g.size)].mean()
+        reps[b] = tot / K
+    lo, hi = np.percentile(reps, [5, 95])
+    return (float(lo), float(hi))
+
 
 def _trend_cdecade(x_dates: pd.Series, y_vals: pd.Series) -> float:
-    """Compute linear trend in °C/decade via linregress."""
+    """Linear trend in °C/decade from dated (monthly) values."""
     x = (x_dates - x_dates.iloc[0]).dt.days.values.astype(float)
     slope, *_ = linregress(x, y_vals.values)
-    return slope * 365.25 * 10   # °C/decade
-
-
-def calculate_member_trends(cmip_df: pd.DataFrame,
-                             start: str, end: str) -> np.ndarray:
-    """Return array of per-member warming trends (°C/decade)."""
-    if cmip_df.empty:
-        return np.array([])
-    mask = (cmip_df['date'] >= start) & (cmip_df['date'] <= end)
-    sub  = cmip_df[mask].dropna(subset=['date'])
-    ens_cols = [c for c in sub.columns if c.startswith('ens_')]
-
-    # Rebaseline to 1850-1900 before trend
-    stats = compute_ensemble_stats(cmip_df)
-    stats_sub = stats[mask]
-
-    trends = []
-    for col in ens_cols:
-        s = sub[col].dropna()
-        if len(s) < 12:
-            continue
-        trends.append(_trend_cdecade(sub.loc[s.index, 'date'], s))
-    return np.array(trends)
+    return slope * 365.25 * 10
 
 
 def calculate_obs_trends(obs_df: pd.DataFrame,
                           start: str, end: str) -> dict:
-    """Compute trend (°C/decade) for each observational dataset."""
+    """Trend (°C/decade) of each record from monthly data between two dates.
+    Used by the running scorecard only; the trend panels use annual means."""
     obs_cols = list(OBS_COLS)
     mask = (obs_df['date'] >= start) & (obs_df['date'] <= end)
     sub  = obs_df[mask]
@@ -556,115 +735,87 @@ def calculate_obs_trends(obs_df: pd.DataFrame,
     return result
 
 
-def compute_variable_start_trends(cmip_df: pd.DataFrame,
-                                   obs_df: pd.DataFrame,
-                                   end_date: str = None,
-                                   min_years: int = 15) -> dict:
-    """
-    For every start year from 1970 to (end_year - min_years), compute:
-    - model mean, p05, p95 trend
-    - obs trends for each dataset
-
-    Returns dict with keys:
-      start_years, model_mean, model_p05, model_p95, obs_{name}
-    """
-    if end_date is None:
-        end_date = obs_df['date'].max().strftime('%Y-%m-%d')
-
-    end_dt = pd.Timestamp(end_date)
-    max_start_year = end_dt.year - min_years
-
-    start_years = list(range(1970, max_start_year + 1))
-    obs_cols = list(OBS_COLS)
-
-    model_means, model_p05s, model_p95s = [], [], []
-    obs_trends_by_col = {c: [] for c in obs_cols}
-
-    ens_cols = [c for c in cmip_df.columns if c.startswith('ens_')]
-    # Rebaseline cmip data once
-    stats = compute_ensemble_stats(cmip_df)
-    # Merge stats back onto cmip_df for individual member trends
-    cmip_rebased = cmip_df.copy()
-    for c in ens_cols:
-        mask_bl = (cmip_df['date'].dt.year >= 1850) & (cmip_df['date'].dt.year <= 1900)
-        base_mean = cmip_df.loc[mask_bl, c].mean()
-        if not np.isnan(base_mean):
-            cmip_rebased[c] = cmip_df[c] - base_mean
-
+def compute_variable_start_trends(runs: pd.DataFrame,
+                                   obs_df: pd.DataFrame) -> dict:
+    """Trend to the present for every start year from TREND_START to the last
+    one leaving MIN_TREND_YEARS years: weighted model median, mean, 5–95% and
+    17–83% across all runs, and the trend of each observational record."""
+    obs_ann = obs_annual_means(obs_df)
+    end_year = trend_end_year(obs_ann)
+    start_years = list(range(TREND_START, end_year - MIN_TREND_YEARS + 2))
+    keys = ('p05', 'p17', 'p50', 'p83', 'p95', 'mean', 'rank')
+    acc = {k: [] for k in keys}
+    obs_by_col = {c: [] for c in obs_ann.columns}
+    n_models, n_runs = [], []
     for sy in start_years:
-        start = f'{sy}-01-01'
-        mask_m = (cmip_rebased['date'] >= start) & (cmip_rebased['date'] <= end_date)
-        sub_m  = cmip_rebased[mask_m]
-
-        member_trends = []
-        for col in ens_cols:
-            s = sub_m[col].dropna()
-            if len(s) < 12:
-                continue
-            member_trends.append(_trend_cdecade(sub_m.loc[s.index, 'date'], s))
-
-        if member_trends:
-            model_means.append(np.mean(member_trends))
-            model_p05s.append(np.percentile(member_trends, 5))
-            model_p95s.append(np.percentile(member_trends, 95))
-        else:
-            model_means.append(np.nan)
-            model_p05s.append(np.nan)
-            model_p95s.append(np.nan)
-
-        mask_o = (obs_df['date'] >= start) & (obs_df['date'] <= end_date)
-        sub_o  = obs_df[mask_o]
-        for col in obs_cols:
-            if col not in sub_o.columns:
-                obs_trends_by_col[col].append(np.nan)
-                continue
-            s = sub_o[col].dropna()
-            if len(s) < 24:
-                obs_trends_by_col[col].append(np.nan)
-            else:
-                obs_trends_by_col[col].append(
-                    _trend_cdecade(sub_o.loc[s.index, 'date'], s)
-                )
-
+        st = window_stats(runs, obs_ann, sy, end_year)
+        for k in keys:
+            acc[k].append(st[k])
+        n_models.append(st['n_models'])
+        n_runs.append(st['n_runs'])
+        for c in obs_ann.columns:
+            obs_by_col[c].append(st['obs'].get(c, np.nan))
     result = {
-        'start_years': start_years,
-        'model_mean':  model_means,
-        'model_p05':   model_p05s,
-        'model_p95':   model_p95s,
+        'start_years': start_years, 'end_year': end_year,
+        'model_median': acc['p50'], 'model_mean': acc['mean'],
+        'model_p05': acc['p05'], 'model_p17': acc['p17'],
+        'model_p83': acc['p83'], 'model_p95': acc['p95'],
+        'obs_rank': acc['rank'], 'n_models': n_models, 'n_runs': n_runs,
     }
-    for col in obs_cols:
-        result[f'obs_{col}'] = obs_trends_by_col[col]
+    for c in obs_ann.columns:
+        result[f'obs_{c}'] = obs_by_col[c]
     return result
+
+
+def models_alignment(runs: pd.DataFrame, obs_df: pd.DataFrame) -> dict | None:
+    """Where the observed since-1970 trend ranks among single model runs,
+    with a 90% bootstrap interval, for the hero gauge."""
+    try:
+        obs_ann = obs_annual_means(obs_df)
+        end_year = trend_end_year(obs_ann)
+        st = window_stats(runs, obs_ann, TREND_START, end_year)
+        if not np.isfinite(st['rank']):
+            return None
+        lo, hi = obs_rank_interval(st)
+        pct, lo, hi = st['rank'] * 100, lo * 100, hi * 100
+        # Only call it one-sided when the whole interval sits on that side.
+        if hi < 33:
+            phrase = "in the lower third"
+        elif lo > 67:
+            phrase = "in the upper third"
+        elif hi < 50:
+            phrase = "below the middle"
+        elif lo > 50:
+            phrase = "above the middle"
+        else:
+            phrase = "near the middle"
+        return {'percentile': pct, 'lo': lo, 'hi': hi, 'phrase': phrase,
+                'obs_trend': st['obs_median'], 'end_year': end_year,
+                'n_models': st['n_models'], 'n_runs': st['n_runs']}
+    except Exception as e:
+        logger.warning(f"models_alignment failed: {e}")
+        return None
 
 
 # ── Statistics card data ──────────────────────────────────────────────────────
 
-def _trend_card(cmip_df, obs_df, start_year, last_date):
-    """Compute obs mean trend, model mean trend, and model 5-95 range for a period."""
-    start = f'{start_year}-01-01'
-    end = last_date.strftime('%Y-%m-%d')
-    obs_trends = calculate_obs_trends(obs_df, start, end)
-    obs_vals = [v for v in obs_trends.values() if v is not None]
-    obs_mean = np.mean(obs_vals) if obs_vals else None
-    model_trends = calculate_member_trends(cmip_df, start, end)
-    model_mean = np.mean(model_trends) if len(model_trends) > 0 else None
-    model_p05 = np.percentile(model_trends, 5) if len(model_trends) > 0 else None
-    model_p95 = np.percentile(model_trends, 95) if len(model_trends) > 0 else None
-    return obs_mean, model_mean, model_p05, model_p95
-
-
 def compute_model_obs_cards(cmip_df: pd.DataFrame, obs_df: pd.DataFrame,
-                            cmip_label: str = 'CMIP6') -> dict:
+                            cmip_label: str = 'CMIP6',
+                            runs: pd.DataFrame = None) -> dict:
     """Compute values for the 4 statistics cards.
 
     Cards:
-      1. Model vs Observed warming since preindustrial (last 12 months)
-      2. 1970-Present trend
-      3. Past 25 years trend (dynamic start year)
-      4. Past 15 years trend (dynamic start year)
+      1. Model vs observed warming since preindustrial (20-year LOWESS
+         endpoint; monthly one-run-per-model ensemble in ``cmip_df``)
+      2. Trend since 1970
+      3. Trend over the past 30 years
+      4. Trend over the past 15 years
+    Cards 2–4 use every run in ``runs`` (annual, equal weight per model):
+    observed = median of the records, models = weighted median and 5–95%.
     """
     stats = compute_ensemble_stats(cmip_df)
-    current_year = datetime.today().year
+    if runs is None:
+        runs = load_cmip_runs(cmip_label.lower())
 
     # Card 1: Current warming level via LOWESS smooth (20-year bandwidth)
     last_date = obs_df['date'].max()
@@ -697,22 +848,17 @@ def compute_model_obs_cards(cmip_df: pd.DataFrame, obs_df: pd.DataFrame,
     else:
         model_p95_recent = None
 
-    # Card 2: 1970-Present trend
-    obs_1970, model_1970, m05_1970, m95_1970 = _trend_card(cmip_df, obs_df, 1970, last_date)
-
-    # Card 3: Past 25 years trend
-    start_25 = current_year - 25
-    obs_25, model_25, m05_25, m95_25 = _trend_card(cmip_df, obs_df, start_25, last_date)
-
-    # Card 4: Past 15 years trend
-    start_15 = current_year - 15
-    obs_15, model_15, m05_15, m95_15 = _trend_card(cmip_df, obs_df, start_15, last_date)
+    # Cards 2–4: trends over the three standard windows
+    obs_ann = obs_annual_means(obs_df)
+    end_year = trend_end_year(obs_ann)
+    win = {key: window_stats(runs, obs_ann, y0, y1)
+           for key, _, y0, y1 in standard_windows(end_year)}
 
     def _fmt(v, suffix=''):
-        return f'{v:.2f}{suffix}' if v is not None else 'N/A'
+        return f'{v:.2f}{suffix}' if v is not None and np.isfinite(v) else 'N/A'
 
     def _fmt_range(lo, hi, suffix=''):
-        if lo is not None and hi is not None:
+        if lo is not None and hi is not None and np.isfinite(lo) and np.isfinite(hi):
             return f'{lo:.2f}–{hi:.2f}{suffix}'
         return 'N/A'
 
@@ -722,20 +868,27 @@ def compute_model_obs_cards(cmip_df: pd.DataFrame, obs_df: pd.DataFrame,
         'obs_warming': _fmt(obs_recent_mean, '°C'),
         'model_warming': _fmt(model_recent_mean, '°C'),
         'model_warming_range': _fmt_range(model_p05_recent, model_p95_recent, '°C'),
+        'end_year': end_year,
+        'end_partial': end_year_is_partial(obs_df, end_year),
+        'n_models': win['since_1970']['n_models'],
+        'n_runs': win['since_1970']['n_runs'],
         # Card 2
-        'obs_trend_1970': _fmt(obs_1970, '°C/dec'),
-        'model_trend_1970': _fmt(model_1970, '°C/dec'),
-        'model_range_1970': _fmt_range(m05_1970, m95_1970, '°C/dec'),
+        'obs_trend_1970': _fmt(win['since_1970']['obs_median'], '°C/dec'),
+        'model_trend_1970': _fmt(win['since_1970']['p50'], '°C/dec'),
+        'model_range_1970': _fmt_range(win['since_1970']['p05'],
+                                       win['since_1970']['p95'], '°C/dec'),
         # Card 3
-        'start_25': start_25,
-        'obs_trend_25': _fmt(obs_25, '°C/dec'),
-        'model_trend_25': _fmt(model_25, '°C/dec'),
-        'model_range_25': _fmt_range(m05_25, m95_25, '°C/dec'),
+        'start_30': win['past_30']['y0'],
+        'obs_trend_30': _fmt(win['past_30']['obs_median'], '°C/dec'),
+        'model_trend_30': _fmt(win['past_30']['p50'], '°C/dec'),
+        'model_range_30': _fmt_range(win['past_30']['p05'],
+                                     win['past_30']['p95'], '°C/dec'),
         # Card 4
-        'start_15': start_15,
-        'obs_trend_15': _fmt(obs_15, '°C/dec'),
-        'model_trend_15': _fmt(model_15, '°C/dec'),
-        'model_range_15': _fmt_range(m05_15, m95_15, '°C/dec'),
+        'start_15': win['past_15']['y0'],
+        'obs_trend_15': _fmt(win['past_15']['obs_median'], '°C/dec'),
+        'model_trend_15': _fmt(win['past_15']['p50'], '°C/dec'),
+        'model_range_15': _fmt_range(win['past_15']['p05'],
+                                     win['past_15']['p95'], '°C/dec'),
     }
 
 
@@ -924,7 +1077,7 @@ def create_models_vs_obs_timeseries(
 
 
 def create_trend_explorer(
-    cmip_df: pd.DataFrame,
+    runs: pd.DataFrame,
     obs_df: pd.DataFrame,
     dark_mode: bool = False,
     gen_label: str = 'CMIP6',
@@ -932,44 +1085,46 @@ def create_trend_explorer(
 ) -> go.Figure:
     """
     Visualization 2: Warming trends by start year.
-    X = start year (1970-2010), Y = trend to present (°C/decade).
+    X = start year, Y = trend from that year to the present (°C/decade).
+    Model bands are weighted percentiles across all runs (equal weight per
+    model): 5–95% outer, 17–83% inner, with the weighted median.
     """
     from src.dashboard import get_theme
     theme = get_theme(dark_mode)
     mc    = MODEL_COLORS['dark' if dark_mode else 'light']
-    oc    = OBS_COLORS['dark' if dark_mode else 'light']
 
-    data = compute_variable_start_trends(cmip_df, obs_df)
+    data = compute_variable_start_trends(runs, obs_df)
     syears = data['start_years']
 
     fig = go.Figure()
 
-    # Model band
-    fig.add_trace(go.Scatter(
-        x=syears, y=data['model_p05'],
-        mode='lines', line=dict(width=0), showlegend=False,
-        hoverinfo='skip', name='_p05',
-    ))
-    fig.add_trace(go.Scatter(
-        x=syears, y=data['model_p95'],
-        mode='lines', line=dict(width=0),
-        fill='tonexty', fillcolor=mc['band'],
-        name=f'{gen_label} 5th–95th %ile',
-        customdata=data['model_p05'],
-        hovertemplate='%{customdata:.3f} to %{y:.3f}°C/dec'
-                      '<extra>' + gen_label + ' 5–95%</extra>',
-    ))
+    # Model bands: 5–95% then 17–83% on top (same tint, so the core is darker)
+    for lo_key, hi_key, label in (('model_p05', 'model_p95', '5–95%'),
+                                  ('model_p17', 'model_p83', '17–83%')):
+        fig.add_trace(go.Scatter(
+            x=syears, y=data[lo_key],
+            mode='lines', line=dict(width=0), showlegend=False,
+            hoverinfo='skip',
+        ))
+        fig.add_trace(go.Scatter(
+            x=syears, y=data[hi_key],
+            mode='lines', line=dict(width=0),
+            fill='tonexty', fillcolor=mc['band'],
+            name=f'{gen_label} runs, {label}',
+            customdata=data[lo_key],
+            hovertemplate='%{customdata:.3f} to %{y:.3f}°C/dec'
+                          '<extra>' + gen_label + ' ' + label + '</extra>',
+        ))
 
-    # Model mean
     fig.add_trace(go.Scatter(
-        x=syears, y=data['model_mean'],
+        x=syears, y=data['model_median'],
         mode='lines', line=dict(color=mc['mean'], width=2.5),
-        name=f'{gen_label} mean',
-        hovertemplate='%{y:.3f}°C/dec<extra>' + gen_label + ' mean</extra>',
+        name=f'{gen_label} median',
+        hovertemplate='%{y:.3f}°C/dec<extra>' + gen_label + ' median</extra>',
     ))
 
     # Observed trends consolidated: min–max band + median across datasets
-    obs_keys = [k for k in data if k.startswith('obs_')]
+    obs_keys = [f'obs_{c}' for c in OBS_COLS if f'obs_{c}' in data]
     if obs_keys:
         obs_mat = np.array([data[k] for k in obs_keys], dtype=float)
         obs_med = np.nanmedian(obs_mat, axis=0)
@@ -981,12 +1136,12 @@ def create_trend_explorer(
             x=list(syears) + list(syears)[::-1],
             y=list(obs_max) + list(obs_min)[::-1],
             fill='toself', fillcolor=obs_band, line=dict(width=0),
-            name=f'Obs range ({len(OBS_COLS)} datasets)', hoverinfo='skip',
+            name=f'Obs range ({len(obs_keys)} datasets)', hoverinfo='skip',
         ))
         fig.add_trace(go.Scatter(
             x=syears, y=obs_med,
             mode='lines', line=dict(color=obs_line, width=2, dash='dash'),
-            name=f'Observations (median of {len(OBS_COLS)})',
+            name=f'Observations (median of {len(obs_keys)})',
             hovertemplate='%{y:.3f}°C/dec<extra>Obs median</extra>',
         ))
 
@@ -995,8 +1150,8 @@ def create_trend_explorer(
                           f'Warming Trend by Start Year (to present) — {gen_title}',
                           height=500)
     layout.update(
-        xaxis_title='Start Year of Trend',
-        yaxis_title='Warming Trend (°C/decade)',
+        xaxis_title=f"Start year of trend (each trend runs to {data['end_year']})",
+        yaxis_title='Warming trend (°C/decade)',
         xaxis=dict(gridcolor=theme['grid_color'], showgrid=True,
                    tickmode='linear', dtick=5),
     )
@@ -1004,97 +1159,281 @@ def create_trend_explorer(
     return fig
 
 
-def create_trend_histogram_grid(
-    cmip_df: pd.DataFrame,
+def _weighted_violin(values, weights, n_grid: int = 160):
+    """Weighted Gaussian KDE of run trends for a violin outline. The curve
+    is carried 1.5 bandwidths past the most extreme run so the ends taper
+    instead of being cut flat. Returns (y grid, density scaled to max 1)."""
+    from scipy.stats import gaussian_kde
+    values = np.asarray(values, float)
+    weights = np.asarray(weights, float)
+    kde = gaussian_kde(values, weights=weights)
+    bw = float(np.sqrt(kde.covariance[0, 0]))
+    grid = np.linspace(values.min() - 1.5 * bw, values.max() + 1.5 * bw, n_grid)
+    dens = kde(grid)
+    return grid, dens / dens.max()
+
+
+def _swarm_offsets(values, y_span: float, step: float = 0.075,
+                   n_bins: int = 30) -> np.ndarray:
+    """Deterministic horizontal offsets that spread dots sharing a y-bin
+    symmetrically about the column centre."""
+    values = np.asarray(values, float)
+    off = np.zeros(values.size)
+    if values.size == 0 or y_span <= 0:
+        return off
+    bins = np.floor((values - values.min()) / (y_span / n_bins)).astype(int)
+    for b in np.unique(bins):
+        idx = np.where(bins == b)[0]
+        idx = idx[np.argsort(values[idx])]
+        k = np.arange(idx.size)
+        # 0, +1, -1, +2, -2 ... so a lone dot sits on the centre line
+        pos = np.where(k % 2 == 1, (k + 1) // 2, -(k // 2))
+        off[idx] = pos * step
+    return off
+
+
+def create_trend_violins(
+    runs_by_gen: dict,
     obs_df: pd.DataFrame,
     dark_mode: bool = False,
-    gen_label: str = 'CMIP6',
-    scenario: str = 'SSP2-4.5',
 ) -> go.Figure:
     """
-    Visualization 3: 1×3 grid of trend histograms.
-    Columns = three time periods for the selected CMIP generation.
+    Visualization 3: where observed trends fall within the distribution of
+    model trends, for three windows ending in the present and all three CMIP
+    generations side by side.
+
+    Each violin is the weighted distribution of every run's trend (equal
+    weight per model), so its width reflects differences between models and
+    internal variability together. Thick bar 17–83%, thin bar 5–95%, tick =
+    median, open dots = each model's mean over its runs. Observations: one
+    dot per record, dashed line at their median.
     """
     from src.dashboard import get_theme
     theme = get_theme(dark_mode)
-    oc    = OBS_COLORS['dark' if dark_mode else 'light']
-    hist_color = HIST_COLORS['dark' if dark_mode else 'light']
+    mode = 'dark' if dark_mode else 'light'
+    gcol = GEN_COLORS[mode]
+    obs_line = OBS_MEDIAN_COLORS[mode]
+    obs_band = OBS_BAND_COLORS[mode]
 
-    last_obs = obs_df['date'].max().strftime('%Y-%m-%d')
-    periods = [
-        ('1970-01-01', last_obs, '1970–present'),
-        ('2001-01-01', last_obs, '2001–present'),
-        ('2011-01-01', last_obs, '2011–present'),
-    ]
-    obs_labels = {
-        'hadcrut5':   'HadCRUT5',
-        'gistemp':    'GISTEMP',
-        'noaa':       'NOAA',
-        'berkeley':   'Berkeley',
-        'copernicus': 'ERA5',
-        'jra3q':      'JRA-3Q',
-    }
+    obs_ann = obs_annual_means(obs_df)
+    end_year = trend_end_year(obs_ann)
+    windows = standard_windows(end_year)
+    gens = [g for g in GEN_ORDER
+            if g in runs_by_gen and not runs_by_gen[g].empty]
 
-    subplot_titles = [p[2] for p in periods]
     fig = make_subplots(
-        rows=1, cols=3,
-        subplot_titles=subplot_titles,
-        horizontal_spacing=0.08,
+        rows=1, cols=len(windows),
+        subplot_titles=[f'{label} · {y0}–{y1}' for _, label, y0, y1 in windows],
+        horizontal_spacing=0.07,
     )
+    HALF = 0.40          # violin half-width in column units
 
-    obs_line = OBS_MEDIAN_COLORS['dark' if dark_mode else 'light']
-    obs_band = OBS_BAND_COLORS['dark' if dark_mode else 'light']
-
-    # Shared x-scale across the three panels so widths are comparable
-    x_lo, x_hi = np.inf, -np.inf
-
-    for col_i, (start, end, period_label) in enumerate(periods):
-        c = col_i + 1
-        obs_tr = calculate_obs_trends(obs_df, start, end)
-        member_trends = calculate_member_trends(cmip_df, start, end)
-
-        if len(member_trends) > 0:
-            fig.add_trace(go.Histogram(
-                x=member_trends, nbinsx=15,
-                marker_color=hist_color,
-                marker_line_color=theme['text_color'],
-                marker_line_width=0.5,
+    for ci, (_, wlabel, y0, y1) in enumerate(windows, start=1):
+        ticktext = ['Obs']
+        first = None
+        for gi, gen in enumerate(gens, start=1):
+            st = window_stats(runs_by_gen[gen], obs_ann, y0, y1)
+            if first is None:
+                first = st
+            label, color = GEN_LABELS[gen], gcol[gen]
+            ticktext.append(f"{label}<br>{st['n_models']} ({st['n_runs']})")
+            if st['n_runs'] < 3:
+                continue
+            grid, dens = _weighted_violin(st['trends'].values,
+                                          st['weights'].values)
+            fig.add_trace(go.Scatter(
+                x=np.concatenate([gi - HALF * dens, (gi + HALF * dens)[::-1]]),
+                y=np.concatenate([grid, grid[::-1]]),
+                mode='lines', line=dict(width=0), fill='toself',
+                fillcolor=_rgba(color, 0.22), hoverinfo='skip',
                 showlegend=False,
-                hovertemplate='Trend: %{x:.3f}°C/dec<br>Count: %{y}<extra></extra>',
-            ), row=1, col=c)
-            x_lo = min(x_lo, float(np.min(member_trends)))
-            x_hi = max(x_hi, float(np.max(member_trends)))
+            ), row=1, col=ci)
+            # 5–95% and 17–83% bars
+            for lo, hi, width in ((st['p05'], st['p95'], 2),
+                                  (st['p17'], st['p83'], 7)):
+                fig.add_trace(go.Scatter(
+                    x=[gi, gi], y=[lo, hi], mode='lines',
+                    line=dict(color=color, width=width),
+                    hoverinfo='skip', showlegend=False,
+                ), row=1, col=ci)
+            # median tick, in the surface colour so it reads across the bar
+            fig.add_trace(go.Scatter(
+                x=[gi - 0.2, gi + 0.2], y=[st['p50'], st['p50']],
+                mode='lines', line=dict(color=theme['text_color'], width=2.5),
+                hoverinfo='skip', showlegend=False,
+            ), row=1, col=ci)
+            # per-model ensemble means
+            mm = st['model_means'].sort_values()
+            span = float(grid[-1] - grid[0])
+            fig.add_trace(go.Scatter(
+                x=gi + _swarm_offsets(mm.values, span), y=mm.values,
+                mode='markers',
+                marker=dict(symbol='circle-open', size=7, color=color,
+                            line=dict(width=1.4, color=color)),
+                customdata=np.column_stack([
+                    mm.index, st['model_counts'].reindex(mm.index).values]),
+                hovertemplate='<b>%{customdata[0]}</b><br>'
+                              '%{y:.3f}°C/dec, mean of %{customdata[1]} run(s)'
+                              '<extra>' + label + '</extra>',
+                showlegend=False,
+            ), row=1, col=ci)
+            # one hover target per violin carrying the summary
+            fig.add_trace(go.Scatter(
+                x=[gi], y=[st['p50']], mode='markers',
+                marker=dict(size=16, color='rgba(0,0,0,0)'),
+                hovertemplate=(
+                    f"<b>{label}</b> · {y0}–{y1}<br>"
+                    f"Median {st['p50']:.3f}°C/dec<br>"
+                    f"17–83%: {st['p17']:.3f} to {st['p83']:.3f}°C/dec<br>"
+                    f"5–95%: {st['p05']:.3f} to {st['p95']:.3f}°C/dec<br>"
+                    f"{st['n_models']} models, {st['n_runs']} runs<br>"
+                    f"Share of runs below obs: {st['rank'] * 100:.0f}%"
+                    "<extra></extra>"),
+                showlegend=False,
+            ), row=1, col=ci)
 
-        # Observed trends as one band (min–max across datasets) + median line
-        obs_vals = [v for v in obs_tr.values() if v is not None]
-        if obs_vals:
-            fig.add_vrect(
-                x0=min(obs_vals), x1=max(obs_vals), row=1, col=c,
-                fillcolor=obs_band, line_width=0, layer='below',
-            )
-            fig.add_vline(
-                x=float(np.median(obs_vals)), row=1, col=c,
-                line_dash='dash', line_color=obs_line, line_width=2,
-            )
-            x_lo = min(x_lo, min(obs_vals))
-            x_hi = max(x_hi, max(obs_vals))
+        # Observations: record dots, median line and range band
+        if first is not None and first['obs']:
+            names = list(first['obs'].keys())
+            vals = np.array([first['obs'][n] for n in names], float)
+            fig.add_hrect(y0=float(vals.min()), y1=float(vals.max()),
+                          row=1, col=ci, fillcolor=obs_band, line_width=0,
+                          layer='below')
+            fig.add_hline(y=float(np.median(vals)), row=1, col=ci,
+                          line_dash='dash', line_color=obs_line, line_width=1.6)
+            fig.add_trace(go.Scatter(
+                x=_swarm_offsets(vals, float(vals.max() - vals.min()) or 1.0,
+                                 step=0.11, n_bins=8),
+                y=vals, mode='markers',
+                marker=dict(size=7, color=obs_line,
+                            line=dict(width=1, color=theme['paper_color'])),
+                customdata=[OBS_TITLES.get(n, n) for n in names],
+                hovertemplate='<b>%{customdata}</b><br>%{y:.3f}°C/dec'
+                              '<extra>Observed</extra>',
+                showlegend=False,
+            ), row=1, col=ci)
+
+        fig.update_xaxes(row=1, col=ci, tickmode='array',
+                         tickvals=list(range(len(gens) + 1)),
+                         ticktext=ticktext, range=[-0.6, len(gens) + 0.6],
+                         showgrid=False, zeroline=False)
+        fig.update_yaxes(row=1, col=ci, zeroline=False,
+                         gridcolor=theme['grid_color'],
+                         title_text=('Warming trend (°C/decade)' if ci == 1
+                                     else '°C/decade'),
+                         title_standoff=6)
 
     fig.update_layout(
-        height=380,
+        height=460,
         template=theme['template'],
         showlegend=False,
-        margin=dict(l=50, r=30, t=40, b=60),
+        margin=dict(l=60, r=24, t=44, b=64),
         hovermode='closest',
+        hoverlabel=dict(bgcolor=theme['paper_color'],
+                        bordercolor=theme['grid_color']),
     )
-    fig.update_annotations(font_size=12)
-    if np.isfinite(x_lo) and np.isfinite(x_hi):
-        pad = (x_hi - x_lo) * 0.06
-        for c in range(1, 4):
-            fig.update_xaxes(title_text='°C/decade', row=1, col=c,
-                             range=[x_lo - pad, x_hi + pad])
-    else:
-        for c in range(1, 4):
-            fig.update_xaxes(title_text='°C/decade', row=1, col=c)
+    fig.update_annotations(font_size=13)
+    return fig
+
+
+def compute_rolling_rank(runs_by_gen: dict, obs_df: pd.DataFrame,
+                         window: int = MIN_TREND_YEARS) -> pd.DataFrame:
+    """Rank of the observed trend among model runs for every ``window``-year
+    period ending between TREND_START + window - 1 and the present.
+
+    One row per end year: start_year, end_year, the observed median trend,
+    and for each generation the weighted share of runs warming more slowly
+    than observed (0–100, averaged over the records) plus the model median.
+    """
+    obs_ann = obs_annual_means(obs_df)
+    end_year = trend_end_year(obs_ann)
+    rows = []
+    for y1 in range(TREND_START + window - 1, end_year + 1):
+        y0 = y1 - window + 1
+        row = {'start_year': y0, 'end_year': y1}
+        for gen in GEN_ORDER:
+            runs = runs_by_gen.get(gen)
+            if runs is None or runs.empty:
+                continue
+            st = window_stats(runs, obs_ann, y0, y1)
+            row['obs_median'] = st['obs_median']
+            row['n_obs'] = len(st['obs'])
+            row[f'{gen}_rank'] = st['rank'] * 100
+            row[f'{gen}_median'] = st['p50']
+            row[f'{gen}_n_models'] = st['n_models']
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def create_rolling_rank(
+    runs_by_gen: dict,
+    obs_df: pd.DataFrame,
+    dark_mode: bool = False,
+) -> go.Figure:
+    """
+    Visualization 4: how the observed 15-year trend has ranked among model
+    runs over time. X = last year of each 15-year window, Y = share of runs
+    (equal weight per model) warming more slowly than observed. One line per
+    CMIP generation; 50% means observations sit at the model median.
+    """
+    from src.dashboard import get_theme
+    theme = get_theme(dark_mode)
+    mode = 'dark' if dark_mode else 'light'
+    gcol = GEN_COLORS[mode]
+    window = MIN_TREND_YEARS
+
+    df = compute_rolling_rank(runs_by_gen, obs_df, window)
+    fig = go.Figure()
+
+    # Central two-thirds of the model distribution, for orientation
+    fig.add_hrect(y0=17, y1=83, fillcolor=theme['grid_color'], line_width=0,
+                  layer='below')
+    fig.add_hline(y=50, line_color=theme['line_color'], line_width=1)
+
+    span = [f'{a}–{b}' for a, b in zip(df['start_year'], df['end_year'])]
+    ends = []
+    for gen in GEN_ORDER:
+        col = f'{gen}_rank'
+        if col not in df.columns:
+            continue
+        label = GEN_LABELS[gen]
+        fig.add_trace(go.Scatter(
+            x=df['end_year'], y=df[col], mode='lines',
+            line=dict(color=gcol[gen], width=2.2),
+            name=label,
+            customdata=np.column_stack([span, df['obs_median'],
+                                        df[f'{gen}_median']]),
+            hovertemplate='%{y:.0f}% of runs below obs '
+                          '(obs %{customdata[1]:.2f}, model median '
+                          '%{customdata[2]:.2f}°C/dec)'
+                          '<extra>' + label + '</extra>',
+        ))
+        last = df.dropna(subset=[col]).iloc[-1]
+        ends.append([float(last[col]), float(last['end_year']), label])
+
+    # Direct labels at the line ends, nudged apart where they would collide
+    ends.sort()
+    for i in range(1, len(ends)):
+        ends[i][0] = max(ends[i][0], ends[i - 1][0] + 5.5)
+    for y, x, label in ends:
+        fig.add_annotation(
+            x=x, y=min(y, 98), text=label, showarrow=False,
+            xanchor='left', xshift=8,
+            font=dict(size=12, color=theme['text_color']))
+
+    layout = _base_layout(theme, height=440)
+    layout.update(
+        xaxis_title=f'Last year of each {window}-year window',
+        yaxis_title='Share of model runs below observed trend (%)',
+        xaxis=dict(gridcolor=theme['grid_color'], showgrid=True, dtick=5,
+                   range=[df['end_year'].min() - 0.5,
+                          df['end_year'].max() + 3.2]),
+        yaxis=dict(range=[0, 100], dtick=25, gridcolor=theme['grid_color'],
+                   zeroline=False),
+        margin=dict(l=60, r=24, t=30, b=56),
+        showlegend=False,
+    )
+    fig.update_layout(layout)
     return fig
 
 
@@ -1202,32 +1541,45 @@ def generate_models_static_images(
     cmip6: pd.DataFrame,
     assets_dir: Path,
 ) -> None:
-    """Pre-render all Models vs. Obs static images for dark and light modes."""
+    """Pre-render the Models vs. Obs static images for dark and light modes.
+    ``cmip6`` is the monthly one-run-per-model ensemble for the scorecard;
+    the trend panels load the all-runs files themselves (``cmip3``/``cmip5``
+    are unused and kept for the existing call signature)."""
     import plotly.io as pio
+
+    runs_by_gen = {g: load_cmip_runs(g) for g in GEN_ORDER}
 
     for dark_mode in [True, False]:
         mode = 'dark' if dark_mode else 'light'
         logger.info(f"Generating models static images ({mode})...")
 
         try:
-            fig1 = create_models_vs_obs_timeseries(cmip6, obs_df, rolling=False, dark_mode=dark_mode)
+            # 12-month smoothing: the default state of the Smoothing control
+            fig1 = create_models_vs_obs_timeseries(cmip6, obs_df, rolling=True, dark_mode=dark_mode)
             pio.write_image(fig1, assets_dir / f'models_timeseries_{mode}.png',
                             width=1200, height=520, scale=1.5)
         except Exception as e:
             logger.error(f"Failed to generate models_timeseries_{mode}: {e}")
 
         try:
-            fig2 = create_trend_explorer(cmip6, obs_df, dark_mode=dark_mode)
+            fig2 = create_trend_explorer(runs_by_gen['cmip6'], obs_df, dark_mode=dark_mode)
             pio.write_image(fig2, assets_dir / f'models_trend_explorer_{mode}.png',
                             width=1200, height=500, scale=1.5)
         except Exception as e:
             logger.error(f"Failed to generate models_trend_explorer_{mode}: {e}")
 
         try:
-            fig3 = create_trend_histogram_grid(cmip6, obs_df, dark_mode=dark_mode, gen_label='CMIP6')
-            pio.write_image(fig3, assets_dir / f'models_histograms_{mode}.png',
-                            width=1200, height=380, scale=1.5)
+            fig3 = create_trend_violins(runs_by_gen, obs_df, dark_mode=dark_mode)
+            pio.write_image(fig3, assets_dir / f'models_trend_violins_{mode}.png',
+                            width=1200, height=460, scale=1.5)
         except Exception as e:
-            logger.error(f"Failed to generate models_histograms_{mode}: {e}")
+            logger.error(f"Failed to generate models_trend_violins_{mode}: {e}")
+
+        try:
+            fig4 = create_rolling_rank(runs_by_gen, obs_df, dark_mode=dark_mode)
+            pio.write_image(fig4, assets_dir / f'models_rolling_rank_{mode}.png',
+                            width=1200, height=440, scale=1.5)
+        except Exception as e:
+            logger.error(f"Failed to generate models_rolling_rank_{mode}: {e}")
 
     logger.info("Models static images generation complete")

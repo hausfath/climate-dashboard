@@ -301,25 +301,9 @@ def enso_odds_view(pm: dict) -> dict | None:
     }
 
 
-def models_alignment(cmip_df, obs_df) -> dict | None:
-    """Percentile of the mean observed 1970–present trend within the CMIP
-    member trend distribution."""
-    try:
-        from src.models_vs_obs import calculate_member_trends, calculate_obs_trends
-        end = str(obs_df['date'].max().date())
-        member_trends = calculate_member_trends(cmip_df, '1970-01-01', end)
-        obs_trends = calculate_obs_trends(obs_df, '1970-01-01', end)
-        obs_vals = [v for v in obs_trends.values() if v is not None]
-        if len(member_trends) == 0 or not obs_vals:
-            return None
-        obs_mean = float(np.mean(obs_vals))
-        pct = float((member_trends < obs_mean).mean() * 100)
-        if pct < 25:
-            phrase = "on the cool side"
-        elif pct > 75:
-            phrase = "on the warm side"
-        else:
-            phrase = "through the middle"
-        return {'percentile': pct, 'phrase': phrase, 'obs_trend': obs_mean}
-    except Exception:
-        return None
+def models_alignment(runs_df, obs_df) -> dict | None:
+    """Rank of the observed since-1970 trend among single model runs (all
+    runs, equal weight per model) with a 90% bootstrap interval. Thin
+    wrapper; the calculation lives in src.models_vs_obs."""
+    from src.models_vs_obs import models_alignment as _impl
+    return _impl(runs_df, obs_df)

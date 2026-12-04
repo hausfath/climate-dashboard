@@ -2463,7 +2463,11 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
             compute_model_obs_cards,
             create_models_vs_obs_timeseries as _create_models_timeseries,
             create_trend_explorer as _create_trend_explorer,
-            create_trend_histogram_grid as _create_hist_grid,
+            create_trend_violins as _create_trend_violins,
+            create_rolling_rank as _create_rolling_rank,
+            load_cmip_runs as _load_cmip_runs,
+            models_alignment as _models_alignment,
+            GEN_ORDER as _GEN_ORDER,
         )
         # Only CMIP6 (the default) is loaded at startup; CMIP3/5 load on first use.
         _cmip6 = load_cmip_ensemble('cmip6')
@@ -2555,7 +2559,7 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
     _alignment = None
     try:
         if _MODELS_AVAILABLE:
-            _alignment = L.models_alignment(_cmip6, _obs_models)
+            _alignment = _models_alignment(_load_cmip_runs('cmip6'), _obs_models)
     except Exception as e:
         logger.warning(f"Could not compute model alignment: {e}")
 
@@ -3169,26 +3173,32 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
         kicker = f"{gen_label} · {scenario} · six temperature records"
         if alignment:
             headline = [
-                "Observations are running ",
+                "Observed warming since 1970 sits ",
                 html.Span(alignment['phrase'], className="num"),
-                " of the model envelope.",
+                f" of {gen_label} model runs.",
             ]
         else:
             headline = ["Climate models vs. observations."]
         lede = [
             "Since 1970 the world has warmed at ",
             html.Strong(cards.get('obs_trend_1970', 'N/A')),
-            " against a model mean of ",
+            " against a model median of ",
             html.Strong(cards.get('model_trend_1970', 'N/A')),
-            "; over the last 15 years observations have run at ",
-            html.Strong(cards.get('obs_trend_15', 'N/A')), ".",
+            f" across {cards.get('n_runs', '')} runs of "
+            f"{cards.get('n_models', '')} models; over the last 15 years "
+            "observations have run at ",
+            html.Strong(cards.get('obs_trend_15', 'N/A')),
+            " against ",
+            html.Strong(cards.get('model_trend_15', 'N/A')), ".",
         ]
         gauge = None
         if alignment:
             gauge = L.percentile_gauge(
-                f"Observed trend vs {gen_label} ensemble", "1970–present",
+                f"Observed trend vs {gen_label} runs",
+                f"1970–{alignment['end_year']}",
                 alignment['percentile'],
-                f"obs · {ordinal(int(round(alignment['percentile'])))} percentile")
+                f"obs · {ordinal(int(round(alignment['percentile'])))} percentile "
+                f"({alignment['lo']:.0f}–{alignment['hi']:.0f})")
         return kicker, headline, lede, gauge
 
     models_kicker, models_headline, models_lede, models_gauge = \
@@ -3201,20 +3211,20 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
                f"({_models_cards.get('model_warming_range', 'N/A')})"),
               value_id='models-card-1-value', sub_id='models-card-1-sub',
               href='#sec-scorecard', title='Jump to section 01 · The scorecard'),
-        L.kpi("Trend · 1970–present",
+        L.kpi("Trend · since 1970",
               _models_cards.get('obs_trend_1970', 'N/A'),
               (f"Models: {_models_cards.get('model_trend_1970', 'N/A')} "
                f"({_models_cards.get('model_range_1970', 'N/A')})"),
               value_id='models-card-2-value', sub_id='models-card-2-sub',
               href='#sec-trends', title='Jump to section 02 · Trends'),
-        L.kpi([html.Span(f"Trend · {_models_cards.get('start_25', '')}–present",
+        L.kpi([html.Span(f"Trend · {_models_cards.get('start_30', '')}–{_models_cards.get('end_year', '')}",
                          id='models-card-3-title')],
-              _models_cards.get('obs_trend_25', 'N/A'),
-              (f"Models: {_models_cards.get('model_trend_25', 'N/A')} "
-               f"({_models_cards.get('model_range_25', 'N/A')})"),
+              _models_cards.get('obs_trend_30', 'N/A'),
+              (f"Models: {_models_cards.get('model_trend_30', 'N/A')} "
+               f"({_models_cards.get('model_range_30', 'N/A')})"),
               value_id='models-card-3-value', sub_id='models-card-3-sub',
               href='#sec-trends', title='Jump to section 02 · Trends'),
-        L.kpi([html.Span(f"Trend · {_models_cards.get('start_15', '')}–present",
+        L.kpi([html.Span(f"Trend · {_models_cards.get('start_15', '')}–{_models_cards.get('end_year', '')}",
                          id='models-card-4-title')],
               _models_cards.get('obs_trend_15', 'N/A'),
               (f"Models: {_models_cards.get('model_trend_15', 'N/A')} "
@@ -3287,28 +3297,56 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
                     csv_id='models-timeseries-csv',
                     csv_href='/assets/data/models_timeseries_cmip6_1850_1900.csv'),
         ], section_id='sec-scorecard'),
-        L.section("02", "Trends, however you slice them", "OLS · to present",
-                  "Pick any start year: how does the observed warming rate compare "
-                  "with each model's? The histograms show where observations fall "
-                  "within the full ensemble for three common windows.", [
+        L.section("02", "Trends, however you slice them",
+                  "OLS on annual means · all runs",
+                  "How does the observed warming rate compare with the models' "
+                  "for any start year, and where do observations fall within "
+                  "the spread of model runs? Trends here use every available "
+                  "run of every model, weighted so each model counts equally.", [
             L.panel("Warming trend by start year",
                     img_id='models-trend-explorer-img',
                     img_src='/assets/images/models_trend_explorer_dark.png',
                     graph_id='models-trend-explorer-plot', graph_height=500,
                     caption="Dashed: median observed trend, with the shaded "
-                            "range across the six datasets, for every start "
-                            "year through 2010.",
+                            "range across the six datasets. Model bands: "
+                            "5th–95th and 17–83rd percentiles of single runs, "
+                            "which combine differences between models with "
+                            "internal variability. The current year enters "
+                            "as a year-to-date mean once nine months are in.",
                     csv_id='models-trends-csv',
                     csv_href='/assets/data/models_trends_cmip6.csv'),
             L.panel("Where observations land in the model distribution",
                     img_id='models-histograms-img',
-                    img_src='/assets/images/models_histograms_dark.png',
-                    graph_id='models-histograms-plot', graph_height=380,
-                    caption="Shaded band: range across the six temperature "
-                            "records; dashed line their median. Panels share "
-                            "one x-scale.",
+                    img_src='/assets/images/models_trend_violins_dark.png',
+                    graph_id='models-histograms-plot', graph_height=460,
+                    caption="Violins: distribution of trends across all runs, "
+                            "equal weight per model; thick bar 17–83%, thin "
+                            "bar 5–95%, tick the median. Open circles: each "
+                            "model's mean over its runs. Labels give models "
+                            "(runs). Red dots: the six temperature records, "
+                            "dashed line their median. Model spread includes "
+                            "internal variability; the observed range reflects "
+                            "differences between records only. Each panel has "
+                            "its own y-scale.",
                     csv_id='models-hist-csv',
-                    csv_href='/assets/data/models_trend_members_cmip6.csv'),
+                    csv_href='/assets/data/models_trend_runs.csv'),
+            L.panel("How the 15-year ranking has moved",
+                    img_id='models-rank-img',
+                    img_src='/assets/images/models_rolling_rank_dark.png',
+                    graph_id='models-rank-plot', graph_height=440,
+                    tag="15-year windows",
+                    caption="For each 15-year window, the share of model runs "
+                            "(equal weight per model) that warm more slowly "
+                            "than observed, averaged over the six records. 50% puts "
+                            "observations at the model median; the shaded "
+                            "band is the central 17–83% of runs. Above the "
+                            "band observations warmed faster than most runs, "
+                            "below it slower. Windows overlap, so neighbouring "
+                            "points are not independent, and each rank "
+                            "carries sampling uncertainty of roughly 5 to 15 "
+                            "percentage points either way.",
+                    csv_id='models-rank-csv',
+                    csv_href='/assets/data/models_rolling_rank.csv'),
         ], section_id='sec-trends'),
     ])
 
@@ -3609,20 +3647,26 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
             Output('models-timeseries-img', 'style'),
             Output('models-trend-explorer-img', 'style'),
             Output('models-histograms-img', 'style'),
-            # Graph visibility — Models tab (3)
+            Output('models-rank-img', 'style'),
+            # Graph visibility — Models tab (4)
             Output('models-timeseries-plot', 'style'),
             Output('models-trend-explorer-plot', 'style'),
             Output('models-histograms-plot', 'style'),
+            Output('models-rank-plot', 'style'),
         ],
         [Input('interactive-switch', 'value'),
          Input('daily-mode-toggle', 'value'),
          Input('heatmap-mode-toggle', 'value'),
          Input('nino-region-toggle', 'value'),
          Input('nino-display-toggle', 'value'),
-         Input('enso-index-toggle', 'value')],
+         Input('enso-index-toggle', 'value'),
+         Input('models-cmip-gen', 'value'),
+         Input('models-baseline', 'value'),
+         Input('models-smoothing', 'value')],
     )
     def toggle_interactive_mode(interactive, daily_mode, heatmap_mode,
-                                nino_region, nino_display, roni_on):
+                                nino_region, nino_display, roni_on,
+                                models_gen, models_baseline, models_smoothing):
         daily_mode = daily_mode or 'anomaly'
         heatmap_mode = heatmap_mode or 'anomaly'
         # Non-3.4 regions have no pre-rendered PNGs, so the year-lines panel
@@ -3639,6 +3683,12 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
         def graph(show, height=500):
             return ({'height': f'{height}px', 'display': 'block'}
                     if show else {'display': 'none'})
+
+        # The Models static PNGs exist only for the default controls, so a
+        # panel whose controls are off-default shows its interactive graph
+        # even in static mode (same approach as the Niño region toggle).
+        ts_static_ok, explorer_static_ok = _models_static_ok(
+            models_gen, models_baseline, models_smoothing)
 
         static = not interactive
         return (
@@ -3671,12 +3721,22 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
             graph(interactive, 450),
             graph(interactive, 500),
             # Images — Models
-            img(static), img(static), img(static),
+            img(static and ts_static_ok), img(static and explorer_static_ok),
+            img(static), img(static),
             # Graphs — Models
-            graph(interactive, 520),
-            graph(interactive, 500),
-            graph(interactive, 380),
+            graph(interactive or not ts_static_ok, 520),
+            graph(interactive or not explorer_static_ok, 500),
+            graph(interactive, 460),
+            graph(interactive, 440),
         )
+
+    def _models_static_ok(gen, baseline, smoothing):
+        """(scorecard, trend explorer): True where the pre-rendered PNG
+        matches the current Models controls."""
+        default_gen = (gen or 'cmip6') == 'cmip6'
+        ts_ok = (default_gen and (baseline or '1850-1900') == '1850-1900'
+                 and (smoothing or 'rolling') == 'rolling')
+        return ts_ok, default_gen
 
     # Update all static image sources based on dark mode
     @app.callback(
@@ -3701,6 +3761,7 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
             Output('models-timeseries-img', 'src'),
             Output('models-trend-explorer-img', 'src'),
             Output('models-histograms-img', 'src'),
+            Output('models-rank-img', 'src'),
         ],
         [Input('dark-mode-switch', 'value'),
          Input('enso-index-toggle', 'value'),
@@ -3730,7 +3791,8 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
             f'/assets/images/enso_strength_probs_{enso_idx}{mode}.png',
             f'/assets/images/models_timeseries_{mode}.png',
             f'/assets/images/models_trend_explorer_{mode}.png',
-            f'/assets/images/models_histograms_{mode}.png',
+            f'/assets/images/models_trend_violins_{mode}.png',
+            f'/assets/images/models_rolling_rank_{mode}.png',
         )
 
     # ── CSV download links: keep each panel's link pointed at the file for
@@ -3819,7 +3881,7 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
         out = []
         for name in (f'models_timeseries_{gen}_{bl}.csv',
                      f'models_trends_{gen}.csv',
-                     f'models_trend_members_{gen}.csv'):
+                     'models_trend_runs.csv'):
             out.extend(_csv(name))
         return out
 
@@ -4005,7 +4067,7 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
         if (tab or 'global') != 'models':
             raise PreventUpdate
         from src.models_vs_obs import scenario_for
-        if not interactive:
+        if not interactive and _models_static_ok(cmip_gen, baseline, smoothing)[0]:
             raise PreventUpdate
         if not _MODELS_AVAILABLE or _cmip6.empty:
             return go.Figure()
@@ -4036,24 +4098,24 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
     def update_models_trend_explorer(_, cmip_gen, dark_mode, interactive, fahrenheit):
         from dash.exceptions import PreventUpdate
         from src.models_vs_obs import scenario_for
-        if not interactive:
+        if not interactive and (cmip_gen or 'cmip6') == 'cmip6':
             raise PreventUpdate
         if not _MODELS_AVAILABLE or _cmip6.empty:
             return go.Figure()
         try:
             gen = cmip_gen or 'cmip6'
-            cmip_df = _get_cmip(gen)
+            runs = _load_cmip_runs(gen)
             gen_label = {'cmip3': 'CMIP3', 'cmip5': 'CMIP5', 'cmip6': 'CMIP6'}.get(gen, 'CMIP6')
             return _cached_figure('models_trend_explorer', (cmip_gen, dark_mode, fahrenheit),
                 lambda: convert_figure_units(
-                _create_trend_explorer(cmip_df, _obs_models, dark_mode, gen_label,
+                _create_trend_explorer(runs, _obs_models, dark_mode, gen_label,
                                        scenario=scenario_for(gen)),
                 fahrenheit))
         except Exception as e:
             logger.error(f"Models trend explorer error: {e}")
             return go.Figure()
 
-    # Graph 3: Histogram grid (chained from trend explorer, uses selected gen)
+    # Graph 3: Trend distributions (chained from trend explorer)
     @app.callback(
         Output('models-histograms-plot', 'figure'),
         [Input('models-trend-explorer-plot', 'figure')],
@@ -4070,16 +4132,40 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
         if not _MODELS_AVAILABLE or _cmip6.empty:
             return go.Figure()
         try:
-            gen = cmip_gen or 'cmip6'
-            cmip_df = _get_cmip(gen)
-            gen_label = {'cmip3': 'CMIP3', 'cmip5': 'CMIP5', 'cmip6': 'CMIP6'}.get(gen, 'CMIP6')
-            return _cached_figure('models_histograms', (cmip_gen, dark_mode, fahrenheit),
+            # All three generations are drawn side by side, so the figure
+            # does not depend on the generation selector.
+            return _cached_figure('models_trend_violins', (dark_mode, fahrenheit),
                 lambda: convert_figure_units(
-                _create_hist_grid(cmip_df, _obs_models, dark_mode, gen_label,
-                                  scenario=scenario_for(gen)),
+                _create_trend_violins(
+                    {g: _load_cmip_runs(g) for g in _GEN_ORDER},
+                    _obs_models, dark_mode),
                 fahrenheit))
         except Exception as e:
             logger.error(f"Models histograms error: {e}")
+            return go.Figure()
+
+    # Graph 4: Rolling 15-year rank (chained from the trend distributions)
+    @app.callback(
+        Output('models-rank-plot', 'figure'),
+        [Input('models-histograms-plot', 'figure')],
+        [State('dark-mode-switch', 'value'),
+         State('interactive-switch', 'value')],
+    )
+    def update_models_rolling_rank(_, dark_mode, interactive):
+        from dash.exceptions import PreventUpdate
+        if not interactive:
+            raise PreventUpdate
+        if not _MODELS_AVAILABLE or _cmip6.empty:
+            return go.Figure()
+        try:
+            # Percent of runs and °C/decade hover text only; nothing on the
+            # axes is a temperature, so there is no unit conversion.
+            return _cached_figure('models_rolling_rank', (dark_mode,),
+                lambda: _create_rolling_rank(
+                    {g: _load_cmip_runs(g) for g in _GEN_ORDER},
+                    _obs_models, dark_mode))
+        except Exception as e:
+            logger.error(f"Models rolling rank error: {e}")
             return go.Figure()
 
     # Update cards + hero copy + gauge when CMIP generation changes
@@ -4114,7 +4200,7 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
             scenario = scenario_for(gen)
             cmip_df = _get_cmip(gen)
             cards = compute_model_obs_cards(cmip_df, _obs_models, cmip_label=label)
-            alignment = L.models_alignment(cmip_df, _obs_models)
+            alignment = _models_alignment(_load_cmip_runs(gen), _obs_models)
             kicker, headline, lede, gauge = _models_hero_parts(
                 label, scenario, cards, alignment)
             return (
@@ -4123,10 +4209,10 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
                 f"Models: {cards.get('model_warming', 'N/A')} ({cards.get('model_warming_range', 'N/A')})",
                 cards.get('obs_trend_1970', 'N/A'),
                 f"Models: {cards.get('model_trend_1970', 'N/A')} ({cards.get('model_range_1970', 'N/A')})",
-                f"{cards.get('start_25', '')}–Present Trend",
-                cards.get('obs_trend_25', 'N/A'),
-                f"Models: {cards.get('model_trend_25', 'N/A')} ({cards.get('model_range_25', 'N/A')})",
-                f"{cards.get('start_15', '')}–Present Trend",
+                f"Trend · {cards.get('start_30', '')}–{cards.get('end_year', '')}",
+                cards.get('obs_trend_30', 'N/A'),
+                f"Models: {cards.get('model_trend_30', 'N/A')} ({cards.get('model_range_30', 'N/A')})",
+                f"Trend · {cards.get('start_15', '')}–{cards.get('end_year', '')}",
                 cards.get('obs_trend_15', 'N/A'),
                 f"Models: {cards.get('model_trend_15', 'N/A')} ({cards.get('model_range_15', 'N/A')})",
                 kicker,

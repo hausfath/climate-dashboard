@@ -798,72 +798,132 @@ def export_models_timeseries(cmip_df, obs_df, gen: str,
            float_format="%.4f")
 
 
-def export_models_trends(cmip_df, obs_df, gen: str) -> None:
+_ALL_RUNS_NOTES = [
+    "Model trends: OLS on annual global-mean tas for every joined "
+    "historical + scenario run from ESGF (CMIP3 20C3M + SRES A1B, CMIP5 "
+    "historical + RCP4.5, CMIP6 historical + SSP2-4.5). A run enters a "
+    "window only if it has every year. Run weight = 1/(runs of that model "
+    "x models in the window), so each model counts equally; percentiles "
+    "are weighted.",
+    "Observed trends: OLS on annual means of each record. The current "
+    "year is included as a year-to-date mean once nine months are "
+    "available; otherwise windows end in the last complete year.",
+    "Model spread combines differences between models with internal "
+    "variability; the spread across observational records reflects "
+    "dataset differences only, so the two are not directly comparable.",
+]
+
+
+def export_models_trends(runs, obs_df, gen: str) -> None:
     """Warming trend by start year."""
     from src.models_vs_obs import (compute_variable_start_trends,
                                    scenario_for)
 
-    data = compute_variable_start_trends(cmip_df, obs_df)
+    data = compute_variable_start_trends(runs, obs_df)
     out = pd.DataFrame({"start_year": data["start_years"],
+                        "end_year": data["end_year"],
+                        "n_models": data["n_models"],
+                        "n_runs": data["n_runs"],
+                        "model_median": data["model_median"],
                         "model_mean": data["model_mean"],
                         "model_p05": data["model_p05"],
+                        "model_p17": data["model_p17"],
+                        "model_p83": data["model_p83"],
                         "model_p95": data["model_p95"]})
     for c in _OBS_COLS:
         if f"obs_{c}" in data:
             out[c] = data[f"obs_{c}"]
     obs_cols = [c for c in _OBS_COLS if c in out.columns]
     out["obs_median"] = out[obs_cols].median(axis=1)
+    out["share_of_runs_below_obs"] = data["obs_rank"]
 
     gen_label = gen.upper()
     _write(out, f"models_trends_{gen}.csv",
            f"Warming trend by start year (to present) — {gen_label} "
            f"({scenario_for(gen)})",
-           ["OLS trends in degC per decade from each start year through the "
-            "latest observed month; model columns are the ensemble mean and "
-            "5th-95th percentile across members.",
-            "Trends are baseline-independent.", _REANALYSIS_NOTES[1]],
+           ["Trends in degC per decade from each start year through "
+            "end_year. model_mean is the multi-model mean (mean of each "
+            "model's ensemble-mean trend); share_of_runs_below_obs is the "
+            "weighted share of runs warming more slowly than observed, "
+            "averaged over the records.",
+            "Trends are baseline-independent."] + _ALL_RUNS_NOTES
+           + [_REANALYSIS_NOTES[1]],
            float_format="%.4f")
 
 
-def export_models_trend_members(cmip_df, obs_df, gen: str) -> None:
-    """Trend histograms: per-member trends for the three fixed windows."""
-    from src.models_vs_obs import (_trend_cdecade, calculate_obs_trends,
-                                   scenario_for)
+def export_models_trend_runs(obs_df) -> None:
+    """Trend-distribution panel: every run's trend, each model's mean and
+    each record's trend for the three windows, all three generations."""
+    from src.models_vs_obs import (GEN_LABELS, GEN_ORDER, load_cmip_runs,
+                                   obs_annual_means, scenario_for,
+                                   standard_windows, trend_end_year,
+                                   window_stats)
 
-    last_obs = obs_df["date"].max()
-    end = last_obs.strftime("%Y-%m-%d")
-    periods = [("1970-01-01", "1970-present"),
-               ("2001-01-01", "2001-present"),
-               ("2011-01-01", "2011-present")]
-    ens_cols = [c for c in cmip_df.columns if c.startswith("ens_")]
-
+    obs_ann = obs_annual_means(obs_df)
+    end_year = trend_end_year(obs_ann)
     rows = []
-    for start, label in periods:
-        sub = cmip_df[(cmip_df["date"] >= start) & (cmip_df["date"] <= end)]
-        for col in ens_cols:
-            s = sub[col].dropna()
-            if len(s) < 12:
+    for key, label, y0, y1 in standard_windows(end_year):
+        obs_done = False
+        for gen in GEN_ORDER:
+            runs = load_cmip_runs(gen)
+            if runs.empty:
                 continue
-            rows.append({"period": label, "source": "model_member",
-                         "name": col.replace("ens_", "", 1),
-                         "trend_c_per_decade":
-                             _trend_cdecade(sub.loc[s.index, "date"], s)})
-        for c, v in calculate_obs_trends(obs_df, start, end).items():
-            if v is not None:
-                rows.append({"period": label, "source": "observed",
-                             "name": _OBS_TITLES.get(c, c),
+            st = window_stats(runs, obs_ann, y0, y1)
+            base = {"window": label, "start_year": y0, "end_year": y1}
+            if not obs_done:
+                for c, v in st["obs"].items():
+                    rows.append({**base, "source": "observed",
+                                 "generation": "", "model": _OBS_TITLES.get(c, c),
+                                 "run": "", "n_runs_of_model": np.nan,
+                                 "weight": np.nan, "trend_c_per_decade": v})
+                obs_done = True
+            for run, v in st["trends"].items():
+                m = st["models"][run]
+                rows.append({**base, "source": "model_run",
+                             "generation": GEN_LABELS[gen], "model": m,
+                             "run": run.split("__", 1)[1],
+                             "n_runs_of_model": int(st["model_counts"][m]),
+                             "weight": st["weights"][run],
                              "trend_c_per_decade": v})
+            for m, v in st["model_means"].items():
+                rows.append({**base, "source": "model_mean",
+                             "generation": GEN_LABELS[gen], "model": m,
+                             "run": "", "n_runs_of_model":
+                                 int(st["model_counts"][m]),
+                             "weight": np.nan, "trend_c_per_decade": v})
 
-    gen_label = gen.upper()
-    _write(pd.DataFrame(rows), f"models_trend_members_{gen}.csv",
-           f"Per-member warming trends for three windows — {gen_label} "
-           f"({scenario_for(gen)})",
-           ["OLS trends in degC per decade through the latest observed "
-            "month; source distinguishes individual model ensemble members "
-            "from the six temperature records (four observational, two "
-            "reanalyses).",
-            "These are the values binned in the dashboard's trend "
-            "histograms.", _REANALYSIS_NOTES[1]], float_format="%.4f")
+    scen = ", ".join(f"{GEN_LABELS[g]} {scenario_for(g)}" for g in GEN_ORDER)
+    _write(pd.DataFrame(rows), "models_trend_runs.csv",
+           f"Warming trends of every model run and each temperature record "
+           f"for three windows ({scen})",
+           ["source: model_run = one run (the values behind the violins, "
+            "with their weights); model_mean = mean over a model's runs "
+            "(the open circles); observed = one temperature record."]
+           + _ALL_RUNS_NOTES + [_REANALYSIS_NOTES[1]],
+           float_format="%.5f")
+
+
+def export_models_rolling_rank(obs_df) -> None:
+    """Rolling 15-year rank of the observed trend among model runs."""
+    from src.models_vs_obs import (GEN_ORDER, MIN_TREND_YEARS,
+                                   compute_rolling_rank, load_cmip_runs)
+
+    df = compute_rolling_rank({g: load_cmip_runs(g) for g in GEN_ORDER},
+                              obs_df)
+    df = df.rename(columns={"obs_median": "obs_median_trend"})
+    df = df.rename(columns={c: c.replace("_rank", "_pct_runs_below_obs")
+                              .replace("_median", "_median_trend")
+                            for c in df.columns if c.startswith("cmip")})
+    _write(df, "models_rolling_rank.csv",
+           f"Rank of the observed {MIN_TREND_YEARS}-year warming trend among "
+           "CMIP3, CMIP5 and CMIP6 runs, by window",
+           ["*_pct_runs_below_obs: weighted share (percent) of model runs "
+            "whose trend over the window is below the observed trend, "
+            "averaged over the available temperature records (n_obs). "
+            "Trend columns are degC per decade.",
+            "Windows overlap, so consecutive rows are not independent."]
+           + _ALL_RUNS_NOTES + [_REANALYSIS_NOTES[1]],
+           float_format="%.4f")
 
 
 # ---------------------------------------------------------------------------
@@ -915,7 +975,8 @@ def generate_all_csv_exports(df: pd.DataFrame, enso_df=None,
         logger.error(f"ENSO CSV exports failed: {e}")
 
     try:
-        from src.models_vs_obs import load_cmip_ensemble, load_obs_data
+        from src.models_vs_obs import (load_cmip_ensemble, load_cmip_runs,
+                                       load_obs_data)
         obs = load_obs_data()
         for gen in ("cmip3", "cmip5", "cmip6"):
             cmip = load_cmip_ensemble(gen)
@@ -923,8 +984,9 @@ def generate_all_csv_exports(df: pd.DataFrame, enso_df=None,
                 continue
             for baseline in _MODEL_BASELINES:
                 _step(export_models_timeseries, cmip, obs, gen, baseline)
-            _step(export_models_trends, cmip, obs, gen)
-            _step(export_models_trend_members, cmip, obs, gen)
+            _step(export_models_trends, load_cmip_runs(gen), obs, gen)
+        _step(export_models_trend_runs, obs)
+        _step(export_models_rolling_rank, obs)
     except Exception as e:
         logger.error(f"Models CSV exports failed: {e}")
 
