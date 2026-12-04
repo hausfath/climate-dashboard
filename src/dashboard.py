@@ -3157,7 +3157,7 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
                            alignment: dict | None):
         """Kicker, headline, lede, and gauge for the Models hero — reused by
         the generation-change callback so all hero copy tracks the selector."""
-        kicker = f"{gen_label} · {scenario} · five observational records"
+        kicker = f"{gen_label} · {scenario} · six temperature records"
         if alignment:
             headline = [
                 "Observations are running ",
@@ -3262,13 +3262,19 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
         models_controls,
         L.section("01", "The scorecard",
                   html.Span("1900–2040 · SSP2-4.5", id='models-scorecard-hint'),
-                  "Five independent observational records against the model "
-                  "ensemble mean and its 5th–95th percentile envelope.", [
+                  "Four observational records and two reanalyses (ERA5, JRA-3Q) "
+                  "against the model ensemble mean and its 5th–95th "
+                  "percentile envelope.", [
             L.panel("Climate models vs observations",
                     img_id='models-timeseries-img',
                     img_src='/assets/images/models_timeseries_dark.png',
                     graph_id='models-timeseries-plot', graph_height=520, tag="Monthly",
-                    caption="All series referenced to the selected baseline.",
+                    caption="All series referenced to the selected baseline. ERA5 "
+                            "and JRA-3Q do not reach back to 1850–1900, so here "
+                            "they are anchored to the mean of the four "
+                            "observational records over 1981–2010; ERA5 "
+                            "therefore differs slightly from the C3S-offset "
+                            "values on the Global Temperature tab.",
                     csv_id='models-timeseries-csv',
                     csv_href='/assets/data/models_timeseries_cmip6_1850_1900.csv'),
         ], section_id='sec-scorecard'),
@@ -3281,7 +3287,7 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
                     img_src='/assets/images/models_trend_explorer_dark.png',
                     graph_id='models-trend-explorer-plot', graph_height=500,
                     caption="Dashed: median observed trend, with the shaded "
-                            "range across the five datasets, for every start "
+                            "range across the six datasets, for every start "
                             "year through 2010.",
                     csv_id='models-trends-csv',
                     csv_href='/assets/data/models_trends_cmip6.csv'),
@@ -3289,7 +3295,7 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
                     img_id='models-histograms-img',
                     img_src='/assets/images/models_histograms_dark.png',
                     graph_id='models-histograms-plot', graph_height=380,
-                    caption="Shaded band: range across the five observational "
+                    caption="Shaded band: range across the six temperature "
                             "records; dashed line their median. Panels share "
                             "one x-scale.",
                     csv_id='models-hist-csv',

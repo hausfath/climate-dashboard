@@ -452,7 +452,8 @@ def update_data(force: bool = False, ec46: bool = True) -> None:
 
 
 def update_obs_data(force: bool = False) -> None:
-    """Fetch and cache the 5 observational temperature datasets."""
+    """Fetch and cache the six temperature records (four observational,
+    ERA5 and JRA-3Q) for the Models vs. Obs tab."""
     logger.info("Updating observational temperature records...")
     try:
         from src.models_vs_obs import fetch_obs_data

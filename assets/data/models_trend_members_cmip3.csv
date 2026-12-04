@@ -1,7 +1,8 @@
 # Per-member warming trends for three windows — CMIP3 (SRES A1B)
 # Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-04
-# OLS trends in degC per decade through the latest observed month; source distinguishes individual model ensemble members from the five observational records.
+# OLS trends in degC per decade through the latest observed month; source distinguishes individual model ensemble members from the six temperature records (four observational, two reanalyses).
 # These are the values binned in the dashboard's trend histograms.
+# JRA-3Q: global mean of 2 m temperature (analysis over land, background over ocean; Kosaka et al. 2024, doi:10.2151/jmsj.2024-004) from the Japan Meteorological Agency monthly statistics on NSF NCAR GDEX (doi:10.5065/PH0D-MH18), licensed CC BY-NC-SA 4.0; the jra3q column carries that licence.
 # All values in degrees Celsius unless a column says otherwise. Load with pandas.read_csv(..., comment='#').
 period,source,name,trend_c_per_decade
 1970-present,model_member,0,0.1521
@@ -31,7 +32,8 @@ period,source,name,trend_c_per_decade
 1970-present,observed,GISTEMP,0.2045
 1970-present,observed,NOAA,0.1966
 1970-present,observed,Berkeley Earth,0.2098
-1970-present,observed,ERA5 (C3S),0.2161
+1970-present,observed,ERA5,0.2165
+1970-present,observed,JRA-3Q,0.2092
 2001-present,model_member,0,0.1594
 2001-present,model_member,1,0.2370
 2001-present,model_member,2,0.2726
@@ -59,7 +61,8 @@ period,source,name,trend_c_per_decade
 2001-present,observed,GISTEMP,0.2684
 2001-present,observed,NOAA,0.2670
 2001-present,observed,Berkeley Earth,0.2665
-2001-present,observed,ERA5 (C3S),0.2896
+2001-present,observed,ERA5,0.2920
+2001-present,observed,JRA-3Q,0.2746
 2011-present,model_member,0,0.1997
 2011-present,model_member,1,0.2507
 2011-present,model_member,2,0.3072
@@ -87,4 +90,5 @@ period,source,name,trend_c_per_decade
 2011-present,observed,GISTEMP,0.3952
 2011-present,observed,NOAA,0.3752
 2011-present,observed,Berkeley Earth,0.4009
-2011-present,observed,ERA5 (C3S),0.4279
+2011-present,observed,ERA5,0.4341
+2011-present,observed,JRA-3Q,0.3956

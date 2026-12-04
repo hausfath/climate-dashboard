@@ -732,9 +732,21 @@ def export_enso_historical(index_mode="oni") -> None:
 
 _MODEL_BASELINES = ("1850-1900", "1951-1980", "1961-1990",
                     "1971-2000", "1981-2010")
-_OBS_COLS = ["hadcrut5", "gistemp", "noaa", "berkeley", "copernicus"]
+_OBS_COLS = ["hadcrut5", "gistemp", "noaa", "berkeley", "copernicus", "jra3q"]
 _OBS_TITLES = {"hadcrut5": "HadCRUT5", "gistemp": "GISTEMP", "noaa": "NOAA",
-               "berkeley": "Berkeley Earth", "copernicus": "ERA5 (C3S)"}
+               "berkeley": "Berkeley Earth", "copernicus": "ERA5",
+               "jra3q": "JRA-3Q"}
+_REANALYSIS_NOTES = [
+    "ERA5 (copernicus) and JRA-3Q (jra3q) are reanalyses that do not reach "
+    "back to 1850-1900. Each is taken relative to its own 1981-2010 monthly "
+    "climatology and shifted by the mean 1850-1900-referenced level of the "
+    "four observational records over 1981-2010, so ERA5 here differs from "
+    "the C3S-offset values in the ERA5 files.",
+    "JRA-3Q: global mean of 2 m temperature (analysis over land, background "
+    "over ocean; Kosaka et al. 2024, doi:10.2151/jmsj.2024-004) from the "
+    "Japan Meteorological Agency monthly statistics on NSF NCAR GDEX "
+    "(doi:10.5065/PH0D-MH18), licensed CC BY-NC-SA 4.0; the jra3q column "
+    "carries that licence."]
 
 
 def baseline_slug(baseline: str) -> str:
@@ -743,8 +755,8 @@ def baseline_slug(baseline: str) -> str:
 
 def export_models_timeseries(cmip_df, obs_df, gen: str,
                              baseline: str) -> None:
-    """Models-vs-obs scorecard: monthly ensemble stats + the five
-    observational records on the selected baseline."""
+    """Models-vs-obs scorecard: monthly ensemble stats + the six
+    temperature records on the selected baseline."""
     from src.models_vs_obs import compute_ensemble_stats, scenario_for
 
     bl_start, bl_end = (int(x) for x in baseline.split("-"))
@@ -781,7 +793,8 @@ def export_models_timeseries(cmip_df, obs_df, gen: str,
             "Observation columns: " + ", ".join(
                 _OBS_TITLES[c] for c in obs_cols) + ".",
             "The dashboard's 12-month view is a 12-month rolling mean of "
-            "these monthly columns."], float_format="%.4f")
+            "these monthly columns."] + _REANALYSIS_NOTES,
+           float_format="%.4f")
 
 
 def export_models_trends(cmip_df, obs_df, gen: str) -> None:
@@ -807,7 +820,8 @@ def export_models_trends(cmip_df, obs_df, gen: str) -> None:
            ["OLS trends in degC per decade from each start year through the "
             "latest observed month; model columns are the ensemble mean and "
             "5th-95th percentile across members.",
-            "Trends are baseline-independent."], float_format="%.4f")
+            "Trends are baseline-independent.", _REANALYSIS_NOTES[1]],
+           float_format="%.4f")
 
 
 def export_models_trend_members(cmip_df, obs_df, gen: str) -> None:
@@ -845,9 +859,10 @@ def export_models_trend_members(cmip_df, obs_df, gen: str) -> None:
            f"({scenario_for(gen)})",
            ["OLS trends in degC per decade through the latest observed "
             "month; source distinguishes individual model ensemble members "
-            "from the five observational records.",
+            "from the six temperature records (four observational, two "
+            "reanalyses).",
             "These are the values binned in the dashboard's trend "
-            "histograms."], float_format="%.4f")
+            "histograms.", _REANALYSIS_NOTES[1]], float_format="%.4f")
 
 
 # ---------------------------------------------------------------------------

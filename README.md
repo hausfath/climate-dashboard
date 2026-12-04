@@ -53,14 +53,14 @@ The bundle is static (`elnino_map/`). It is served at `/elnino-map/` and embedde
 
 ### Models vs. Observations
 
-Compares CMIP climate model projections against five observational temperature records to assess model performance.
+Compares CMIP climate model projections against six temperature records (four observational datasets plus the ERA5 and JRA-3Q reanalyses) to assess model performance.
 
 **Summary cards**: CMIP6 model-observation difference (last 12 months), observed warming trend (1970-present), recent trend (2011-present), and model-observation alignment percentile.
 
 **Controls**: Model generation selector (CMIP6/5/3) and smoothing toggle (monthly or 12-month rolling average).
 
 **Plots**:
-- **Timeseries** -- Model 5-95th percentile envelope and ensemble mean vs. five observational datasets (1900-2040) with range slider
+- **Timeseries** -- Model 5-95th percentile envelope and ensemble mean vs. the six temperature records (1900-2040) with range slider
 - **Trend explorer** -- Warming trends (C/decade) by start year (1970-2010) to present, model band vs. observations
 - **Trend histogram grid** -- Model trend distributions for three periods (1970-present, 2001-present, 2011-present) with observed trend lines
 
@@ -83,9 +83,10 @@ Compares CMIP climate model projections against five observational temperature r
 | GISTEMP v4 | NASA GISS | Observational record |
 | NOAAGlobalTemp | NOAA NCEI | Observational record |
 | Berkeley Earth | Berkeley Earth | Observational record |
-| Copernicus/ERA5 | C3S | Observational record |
+| Copernicus/ERA5 | C3S | Reanalysis, Models vs. Obs tab |
+| JRA-3Q monthly statistics (NSF NCAR GDEX d640002, [doi:10.5065/PH0D-MH18](https://doi.org/10.5065/PH0D-MH18)) | Japan Meteorological Agency | Reanalysis, Models vs. Obs tab (CC BY-NC-SA 4.0) |
 
-All temperature anomalies are rebaselined to 1850-1900 preindustrial.
+All temperature anomalies are rebaselined to 1850-1900 preindustrial. On the Global Temperature tab ERA5 uses the C3S offsets. On the Models vs. Obs tab the two reanalyses, which do not reach back to 1850-1900, are each taken relative to their own 1981-2010 monthly climatology and shifted by the mean 1850-1900-referenced level of the four observational records over 1981-2010 (0.66 °C), following the AR7 blend convention; this puts ERA5 0.027 °C lower in the annual mean there than on the C3S basis. The JRA-3Q global mean follows JMA's method (analysis over land, background over ocean; [Kosaka et al. 2024](https://doi.org/10.2151/jmsj.2024-004)) and is computed in `src/jra3q.py`; a month is added once both streams are posted on GDEX.
 
 ## Key Features
 

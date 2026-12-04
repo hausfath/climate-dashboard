@@ -40,15 +40,28 @@ BERKELEY_URL = 'https://storage.googleapis.com/berkeley-earth-temperature-hr/glo
 
 # ── Rebaseline offsets: shift from 1981-2010 baseline to 1850-1900 ────────────
 # Computed from existing combined_obs_1981_2010.csv (mean of 1850-1900 period).
-# Copernicus/ERA5 is intentionally absent: it has no pre-1940 data, so its
-# monthly means take the C3S monthly offset (monthly_preindustrial_offset) in
-# _import_copernicus, matching the values Copernicus publishes.
+# The reanalyses are absent: they have no 1850-1900 data and are anchored to
+# these four instead (REANALYSIS_PI_ANCHOR below).
 PREINDUSTRIAL_OFFSETS = {
     'hadcrut5': -0.7126,   # HadCRUT.5.2.0.0 (was -0.7021 for 5.1.0.0)
     'gistemp':  -0.6398,
     'noaa':     -0.5991,
     'berkeley': -0.6903,
 }
+
+# The six records shown on the Models vs. Obs tab.
+OBS_COLS = ('hadcrut5', 'gistemp', 'noaa', 'berkeley', 'copernicus', 'jra3q')
+
+# Reanalyses on this tab (AR7 blend convention, 2026-12-04). Neither reanalysis
+# reaches back to 1850-1900, so each is expressed relative to its own 1981-2010
+# monthly climatology and shifted by one scalar: the mean 1850-1900-referenced
+# level of the four self-baselining records over 1981-2010. Those four are
+# zero-mean over 1981-2010 in the cache, so that level is the mean of their
+# offsets (0.6605 degC). This applies to the Models vs. Obs tab only; the
+# Global Temperature tab keeps the C3S offsets for ERA5.
+REANALYSIS_COLS = ('copernicus', 'jra3q')
+REANALYSIS_ANCHOR_YEARS = (1981, 2010)
+REANALYSIS_PI_ANCHOR = -float(np.mean(list(PREINDUSTRIAL_OFFSETS.values())))
 
 # C3S day-by-day offset from the 1991-2020 to the 1850-1900 baseline: a single
 # annual harmonic in day number n = 1..365, with Feb 29 the mean of Feb 28 and
@@ -138,6 +151,7 @@ OBS_COLORS = {
         'noaa':       '#2ca02c',   # green
         'berkeley':   '#9467bd',   # purple
         'copernicus': '#8c564b',   # brown
+        'jra3q':      '#17becf',   # cyan
         'era5_daily': '#1f77b4',   # blue (daily ERA5 extension)
     },
     'dark': {
@@ -146,6 +160,7 @@ OBS_COLORS = {
         'noaa':       '#2ed573',   # green
         'berkeley':   '#a29bfe',   # lavender
         'copernicus': '#fd79a8',   # pink
+        'jra3q':      '#48dbfb',   # cyan
         'era5_daily': '#74b9ff',   # sky blue
     }
 }
@@ -169,7 +184,7 @@ HIST_COLORS = {
 }
 
 # Consolidated observations: one warm-hued median line + min–max band across
-# the five datasets, against the teal model ensemble.
+# the six datasets, against the teal model ensemble.
 OBS_MEDIAN_COLORS = {'light': '#d64541', 'dark': '#ff6b6b'}
 OBS_BAND_COLORS = {'light': 'rgba(214, 69, 65, 0.22)',
                    'dark': 'rgba(255, 107, 107, 0.25)'}
@@ -340,6 +355,28 @@ def _import_copernicus() -> pd.DataFrame:
         return pd.DataFrame(columns=['year', 'month', 'copernicus'])
 
 
+def _import_jra3q() -> pd.DataFrame:
+    """JRA-3Q monthly anomalies vs its own 1981-2010 monthly climatology
+    (JMA-method global mean; see src/jra3q.py). Extends the stored history
+    from NSF NCAR GDEX when a new complete month is posted."""
+    from src.jra3q import import_jra3q
+    try:
+        return import_jra3q(update=True)
+    except Exception as e:
+        logger.warning(f"JRA-3Q import failed: {e}")
+        return pd.DataFrame(columns=['year', 'month', 'jra3q'])
+
+
+def _anchor_reanalysis(df: pd.DataFrame, col: str) -> pd.Series:
+    """Reanalysis column -> anomaly vs its own 1981-2010 monthly climatology,
+    plus REANALYSIS_PI_ANCHOR (see the note at that constant)."""
+    a0, a1 = REANALYSIS_ANCHOR_YEARS
+    base = df[df['year'].between(a0, a1)].groupby('month')[col]
+    if base.count().reindex(range(1, 13)).fillna(0).min() < (a1 - a0 + 1):
+        raise ValueError(f"incomplete {a0}-{a1} climatology for {col}")
+    return df[col] - df['month'].map(base.mean()) + REANALYSIS_PI_ANCHOR
+
+
 def _rebaseline(df: pd.DataFrame, col: str, start: int = 1981, end: int = 2010) -> pd.DataFrame:
     """Subtract mean anomaly over [start, end] from column col."""
     mask = df['year'].between(start, end)
@@ -351,7 +388,9 @@ def _rebaseline(df: pd.DataFrame, col: str, start: int = 1981, end: int = 2010) 
 
 def fetch_obs_data(cache_path: Path = OBS_CACHE, force: bool = False) -> pd.DataFrame:
     """
-    Fetch all 5 observational datasets, rebaseline to 1981-2010, merge, cache.
+    Fetch the six temperature records, merge and cache them. The four
+    observational records and JRA-3Q are stored relative to 1981-2010; ERA5 is
+    stored on the C3S 1850-1900 basis and re-anchored in load_obs_data.
     Falls back to cached file if any fetch fails.
     """
     cache_path = Path(cache_path)
@@ -372,7 +411,8 @@ def fetch_obs_data(cache_path: Path = OBS_CACHE, force: bool = False) -> pd.Data
             _rebaseline(_import_gistemp(),  'gistemp'),
             _rebaseline(_import_noaa(),     'noaa'),
             _rebaseline(_import_berkeley(), 'berkeley'),
-            _import_copernicus(),  # Already on 1850-1900 baseline (see function docstring)
+            _import_copernicus(),  # C3S 1850-1900 basis; re-anchored in load_obs_data
+            _import_jra3q(),       # vs own 1981-2010 monthly climatology
         ]
         merged = reduce(
             lambda l, r: pd.merge(l, r, on=['year','month'], how='outer'), dfs
@@ -394,10 +434,14 @@ def load_obs_data(csv_path: Path = OBS_CACHE) -> pd.DataFrame:
     Load cached observational CSV and shift each series to the 1850-1900 baseline.
 
     HadCRUT5/GISTEMP/NOAA/Berkeley are stored on a 1981-2010 baseline and shifted
-    via PREINDUSTRIAL_OFFSETS. Copernicus/ERA5 is already stored on the 1850-1900
-    baseline (see _import_copernicus) and passes through unchanged.
+    via PREINDUSTRIAL_OFFSETS (their own 1850-1900 means). The two reanalyses
+    (ERA5 as 'copernicus', JRA-3Q) are put on their own 1981-2010 monthly
+    climatology and shifted by REANALYSIS_PI_ANCHOR, the mean 1850-1900-referenced
+    level of those four over 1981-2010. ERA5 therefore differs here from the
+    C3S-offset values on the Global Temperature tab.
 
-    Returns DataFrame with columns: date, hadcrut5, gistemp, noaa, berkeley, copernicus
+    Returns DataFrame with columns: date, hadcrut5, gistemp, noaa, berkeley,
+    copernicus, jra3q
     All values are anomalies relative to the 1850-1900 preindustrial mean.
     """
     df = pd.read_csv(csv_path)
@@ -427,6 +471,13 @@ def load_obs_data(csv_path: Path = OBS_CACHE) -> pd.DataFrame:
     for col, offset in PREINDUSTRIAL_OFFSETS.items():
         if col in df.columns:
             df[col] = df[col] - offset  # offset is already negative, so subtract adds ~0.7
+
+    for col in REANALYSIS_COLS:
+        if col in df.columns:
+            df[col] = _anchor_reanalysis(df, col)
+    for col in OBS_COLS:          # e.g. a cache written before JRA-3Q was added
+        if col not in df.columns:
+            df[col] = np.nan
 
     df['date'] = pd.to_datetime(df[['year','month']].assign(day=1))
     return df
@@ -490,7 +541,7 @@ def calculate_member_trends(cmip_df: pd.DataFrame,
 def calculate_obs_trends(obs_df: pd.DataFrame,
                           start: str, end: str) -> dict:
     """Compute trend (°C/decade) for each observational dataset."""
-    obs_cols = ['hadcrut5', 'gistemp', 'noaa', 'berkeley', 'copernicus']
+    obs_cols = list(OBS_COLS)
     mask = (obs_df['date'] >= start) & (obs_df['date'] <= end)
     sub  = obs_df[mask]
     result = {}
@@ -524,7 +575,7 @@ def compute_variable_start_trends(cmip_df: pd.DataFrame,
     max_start_year = end_dt.year - min_years
 
     start_years = list(range(1970, max_start_year + 1))
-    obs_cols = ['hadcrut5', 'gistemp', 'noaa', 'berkeley', 'copernicus']
+    obs_cols = list(OBS_COLS)
 
     model_means, model_p05s, model_p95s = [], [], []
     obs_trends_by_col = {c: [] for c in obs_cols}
@@ -617,7 +668,7 @@ def compute_model_obs_cards(cmip_df: pd.DataFrame, obs_df: pd.DataFrame,
 
     # Card 1: Current warming level via LOWESS smooth (20-year bandwidth)
     last_date = obs_df['date'].max()
-    obs_cols = ['hadcrut5', 'gistemp', 'noaa', 'berkeley', 'copernicus']
+    obs_cols = list(OBS_COLS)
     obs_mean_ts = obs_df[obs_cols].mean(axis=1)
     obs_time = obs_df['date'].dt.year + (obs_df['date'].dt.month - 0.5) / 12
     valid = obs_mean_ts.notna()
@@ -696,7 +747,7 @@ def compute_running_scorecard(cmip_stats: pd.DataFrame,
     - pct_in_range: % of obs months inside model 5th-95th percentile
     - trend_diff: obs mean trend minus model mean trend (°C/decade)
     """
-    obs_cols = ['hadcrut5','gistemp','noaa','berkeley','copernicus']
+    obs_cols = list(OBS_COLS)
     mask_s = cmip_stats['date'].dt.year <= end_year
     mask_o = (obs_df['date'].dt.year >= 1970) & (obs_df['date'].dt.year <= end_year)
 
@@ -782,7 +833,7 @@ def create_models_vs_obs_timeseries(
         stats = stats.set_index('date').rolling(12, min_periods=12).mean().reset_index()
 
     # Rebaseline obs from 1850-1900 to the selected baseline
-    obs_cols_ordered = ['hadcrut5','gistemp','noaa','berkeley','copernicus']
+    obs_cols_ordered = list(OBS_COLS)
     obs_to_plot = obs_df.copy()
     if baseline != '1850-1900':
         bl_mask = (obs_to_plot['date'].dt.year >= bl_start) & (obs_to_plot['date'].dt.year <= bl_end)
@@ -818,9 +869,9 @@ def create_models_vs_obs_timeseries(
         hovertemplate='%{y:.2f}°C<extra>' + gen_label + ' mean</extra>',
     ))
 
-    # Observations consolidated: the five datasets agree closely, so draw
-    # their min–max range as a band and the median as one line rather than
-    # five near-identical traces.
+    # Observations consolidated: the datasets agree closely, so draw their
+    # min–max range as a band and the median as one line rather than six
+    # near-identical traces.
     if rolling:
         for c in obs_cols_ordered:
             if c in obs_to_plot.columns:
@@ -840,12 +891,12 @@ def create_models_vs_obs_timeseries(
             x=pd.concat([sub['date'], sub['date'][::-1]]),
             y=pd.concat([sub['obs_max'], sub['obs_min'][::-1]]),
             fill='toself', fillcolor=obs_band, line=dict(width=0),
-            name='Obs range (5 datasets)', hoverinfo='skip',
+            name=f'Obs range ({len(OBS_COLS)} datasets)', hoverinfo='skip',
         ))
         fig.add_trace(go.Scatter(
             x=sub['date'], y=sub['obs_med'],
             mode='lines', line=dict(color=obs_line, width=1.8),
-            name='Observations (median of 5)',
+            name=f'Observations (median of {len(OBS_COLS)})',
             hovertemplate='%{y:.2f}°C<extra>Obs median</extra>',
         ))
 
@@ -930,12 +981,12 @@ def create_trend_explorer(
             x=list(syears) + list(syears)[::-1],
             y=list(obs_max) + list(obs_min)[::-1],
             fill='toself', fillcolor=obs_band, line=dict(width=0),
-            name='Obs range (5 datasets)', hoverinfo='skip',
+            name=f'Obs range ({len(OBS_COLS)} datasets)', hoverinfo='skip',
         ))
         fig.add_trace(go.Scatter(
             x=syears, y=obs_med,
             mode='lines', line=dict(color=obs_line, width=2, dash='dash'),
-            name='Observations (median of 5)',
+            name=f'Observations (median of {len(OBS_COLS)})',
             hovertemplate='%{y:.3f}°C/dec<extra>Obs median</extra>',
         ))
 
@@ -980,7 +1031,8 @@ def create_trend_histogram_grid(
         'gistemp':    'GISTEMP',
         'noaa':       'NOAA',
         'berkeley':   'Berkeley',
-        'copernicus': 'Copernicus',
+        'copernicus': 'ERA5',
+        'jra3q':      'JRA-3Q',
     }
 
     subplot_titles = [p[2] for p in periods]
@@ -1067,7 +1119,7 @@ def create_animated_scorecard(
     # Full model stats (background)
     full_stats = cmip_stats[cmip_stats['date'].dt.year >= 1970]
     # Visible obs data (truncated to end_year)
-    obs_cols = ['hadcrut5','gistemp','noaa','berkeley','copernicus']
+    obs_cols = list(OBS_COLS)
     obs_visible = obs_df[
         (obs_df['date'].dt.year >= 1970) & (obs_df['date'].dt.year <= end_year)
     ].copy()
@@ -1100,7 +1152,7 @@ def create_animated_scorecard(
     fig.add_trace(go.Scatter(
         x=visible['date'], y=visible['obs_mean'],
         mode='lines', line=dict(color=oc['berkeley'], width=2.5),
-        name='Obs. mean (5 datasets)',
+        name=f'Obs. mean ({len(OBS_COLS)} datasets)',
         hovertemplate='%{y:.2f}°C<extra>Obs. mean</extra>',
     ))
 
