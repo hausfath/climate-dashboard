@@ -284,7 +284,8 @@ def export_rank_probabilities(stats: dict) -> None:
            f"Where {stats.get('current_year', '')} likely ranks — final-rank "
            "probabilities from the Monte Carlo ensemble",
            ["probability is the fraction of Monte Carlo draws (ENSO "
-            "multi-model ensemble plus regression residuals) landing at "
+            "multi-model ensemble plus regression residuals; residuals only "
+            "in December, when no forecast months remain) landing at "
             "each final rank; rank 1 = warmest on record.",
             "holder_year / holder_value_c: the year currently holding that "
             "rank and its annual anomaly (degC vs preindustrial 1850-1900)."],

@@ -2116,6 +2116,14 @@ def create_statistics_cards(df: pd.DataFrame) -> dict:
                             # so existing ±-style display logic stays sensible.
                             annual_err = max((mc['ub'] - mc['lb']) / 4.0, 0.02)
                             mc_draws = np.asarray(mc['draws'])
+                        elif int(current_month) == 12:
+                            # December: no ENSO months of the year remain to
+                            # forecast, so the only spread left is the
+                            # regression residual. Same draw count and seed
+                            # as monte_carlo_ci. (Before 2026-12-04 the rank
+                            # table went blank every December.)
+                            mc_draws = annual_pred + np.random.default_rng(0).normal(
+                                0.0, annual_err, size=10000)
                     except Exception:
                         pass  # fall back to analytic residual std
     except Exception as e:
@@ -2767,7 +2775,8 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
                                   style={'padding': '14px 20px'}),
                     caption="Likelihood of each final rank against the historical "
                             "record, from a Monte Carlo over the ENSO multi-model "
-                            "ensemble plus regression residuals.",
+                            "ensemble plus regression residuals (residuals only in "
+                            "December, when no forecast months remain).",
                     csv_href='/assets/data/rank_probabilities.csv'),
             L.panel(f"How the {stats['current_year']} projection has evolved",
                     img_id='projection-history-img',
