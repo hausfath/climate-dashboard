@@ -1,5 +1,5 @@
 # Forecast peak intensity — ONI (Nino 3.4): each ensemble member's Jul 2026-Feb 2027 peak
-# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-03
+# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-04
 # peak_c: the member's maximum monthly value over Jul 2026-Feb 2027, using observed values for completed months and the forecast after them; peak_month: when it occurs; peak_observed: True when the forecast never exceeds the observed peak. Members must run through at least Dec 2026 to be included; a member whose forecast ends in Dec can miss a Jan-Feb peak.
 # Dashboard statistics weight every model equally regardless of ensemble size.
 # All values in degrees Celsius unless a column says otherwise. Load with pandas.read_csv(..., comment='#').
@@ -105,44 +105,44 @@ BOM,ens_097,4.1960,2026-12,False
 BOM,ens_098,4.2991,2026-12,False
 CFSv2,ens_E3_001,3.2500,2026-10,True
 CFSv2,ens_E3_002,3.2500,2026-10,True
-CFSv2,ens_E3_003,3.2500,2026-10,True
-CFSv2,ens_E3_004,3.2555,2026-12,False
-CFSv2,ens_E3_005,3.2819,2026-12,False
-CFSv2,ens_E3_006,3.3198,2026-12,False
+CFSv2,ens_E3_003,3.2568,2026-12,False
+CFSv2,ens_E3_004,3.4093,2027-01,False
+CFSv2,ens_E3_005,3.2500,2026-10,True
+CFSv2,ens_E3_006,3.2500,2026-10,True
 CFSv2,ens_E3_007,3.2500,2026-10,True
-CFSv2,ens_E3_008,3.2688,2026-12,False
-CFSv2,ens_E3_009,3.2500,2026-10,True
-CFSv2,ens_E3_010,3.3387,2027-02,False
-CFSv2,ens_E3_011,3.3204,2026-12,False
-CFSv2,ens_E3_012,3.2874,2026-12,False
-CFSv2,ens_E3_013,3.3025,2026-12,False
-CFSv2,ens_E3_014,3.5574,2027-01,False
-CFSv2,ens_E3_015,3.2693,2026-12,False
-CFSv2,ens_E3_016,3.3738,2027-01,False
-CFSv2,ens_E3_017,3.3894,2026-12,False
-CFSv2,ens_E3_018,3.2983,2026-12,False
-CFSv2,ens_E3_019,3.2686,2026-12,False
-CFSv2,ens_E3_020,3.2500,2026-10,True
-CFSv2,ens_E3_021,3.2500,2026-10,True
-CFSv2,ens_E3_022,3.3040,2027-01,False
-CFSv2,ens_E3_023,3.5238,2027-01,False
-CFSv2,ens_E3_024,3.3175,2026-12,False
+CFSv2,ens_E3_008,3.2555,2026-12,False
+CFSv2,ens_E3_009,3.2819,2026-12,False
+CFSv2,ens_E3_010,3.3198,2026-12,False
+CFSv2,ens_E3_011,3.2500,2026-10,True
+CFSv2,ens_E3_012,3.2688,2026-12,False
+CFSv2,ens_E3_013,3.2500,2026-10,True
+CFSv2,ens_E3_014,3.3387,2027-02,False
+CFSv2,ens_E3_015,3.3204,2026-12,False
+CFSv2,ens_E3_016,3.2874,2026-12,False
+CFSv2,ens_E3_017,3.3025,2026-12,False
+CFSv2,ens_E3_018,3.5574,2027-01,False
+CFSv2,ens_E3_019,3.2693,2026-12,False
+CFSv2,ens_E3_020,3.3738,2027-01,False
+CFSv2,ens_E3_021,3.3894,2026-12,False
+CFSv2,ens_E3_022,3.2983,2026-12,False
+CFSv2,ens_E3_023,3.2686,2026-12,False
+CFSv2,ens_E3_024,3.2500,2026-10,True
 CFSv2,ens_E3_025,3.2500,2026-10,True
-CFSv2,ens_E3_026,3.2500,2026-10,True
-CFSv2,ens_E3_027,3.2500,2026-10,True
-CFSv2,ens_E3_028,3.3185,2027-01,False
-CFSv2,ens_E3_029,3.2558,2026-12,False
-CFSv2,ens_E3_030,3.2819,2026-12,False
-CFSv2,ens_E3_031,3.3151,2026-12,False
-CFSv2,ens_E3_032,3.3763,2027-02,False
-CFSv2,ens_E3_033,3.4081,2026-12,False
-CFSv2,ens_E3_034,3.2979,2026-12,False
-CFSv2,ens_E3_035,3.5076,2026-12,False
-CFSv2,ens_E3_036,3.3352,2026-12,False
-CFSv2,ens_E3_037,3.4115,2027-01,False
-CFSv2,ens_E3_038,3.3407,2026-12,False
-CFSv2,ens_E3_039,3.3521,2027-01,False
-CFSv2,ens_E3_040,3.4068,2026-12,False
+CFSv2,ens_E3_026,3.3040,2027-01,False
+CFSv2,ens_E3_027,3.5238,2027-01,False
+CFSv2,ens_E3_028,3.3175,2026-12,False
+CFSv2,ens_E3_029,3.2500,2026-10,True
+CFSv2,ens_E3_030,3.2500,2026-10,True
+CFSv2,ens_E3_031,3.2500,2026-10,True
+CFSv2,ens_E3_032,3.3185,2027-01,False
+CFSv2,ens_E3_033,3.2558,2026-12,False
+CFSv2,ens_E3_034,3.2819,2026-12,False
+CFSv2,ens_E3_035,3.3151,2026-12,False
+CFSv2,ens_E3_036,3.3763,2027-02,False
+CFSv2,ens_E3_037,3.4081,2026-12,False
+CFSv2,ens_E3_038,3.2979,2026-12,False
+CFSv2,ens_E3_039,3.5076,2026-12,False
+CFSv2,ens_E3_040,3.3352,2026-12,False
 CMCC,ens_000,3.9519,2027-01,False
 CMCC,ens_001,3.9790,2027-01,False
 CMCC,ens_002,3.8824,2027-01,False
