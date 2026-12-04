@@ -1,8 +1,9 @@
 # JRA-3Q monthly global-mean 2 m air temperature (absolute K), cos(lat)-weighted,
-# 1.25 deg monthly statistics from NSF NCAR GDEX d640002 (doi:10.5065/PH0D-MH18).
+# 1.25 deg monthly statistics from NSF NCAR GDEX d640002 (doi:10.5065/PH0D-MH18),
+# Japan Meteorological Agency; licence CC BY-NC-SA 4.0.
 # an_K: analysis everywhere; fc_K: background everywhere;
 # mix_K: land fraction * analysis + (1 - land fraction) * background (JMA method,
-#        Kosaka et al. 2024, JMSJ 102, Sect. 9.1 and Fig. 17). Built by build/build_jra3q.py.
+#        Kosaka et al. 2024, JMSJ 102, Sect. 9.1 and Fig. 17, doi:10.2151/jmsj.2024-004).
 year,month,an_K,fc_K,mix_K
 1947,9,288.13374,287.99042,288.00838
 1947,10,287.13067,286.95824,287.00129
@@ -954,3 +955,4 @@ year,month,an_K,fc_K,mix_K
 2026,8,290.21919,290.00176,290.05771
 2026,9,289.57503,289.35314,289.41013
 2026,10,288.70901,288.48160,288.55563
+2026,11,287.93989,287.71125,287.78643
