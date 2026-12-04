@@ -463,6 +463,21 @@ def update_obs_data(force: bool = False) -> None:
     except Exception as e:
         logger.error(f"Failed to update observational data: {e}")
 
+    # Re-render the Models vs. Obs static PNGs from the refreshed observations.
+    # Nothing called this before 2026-12-04, so the committed images stayed at
+    # their last manual render (2026-07-01) while the interactive figures and
+    # the obs CSV moved on.
+    try:
+        import pandas as pd
+        from pathlib import Path
+        from src.models_vs_obs import (load_cmip_ensemble, load_obs_data,
+                                       generate_models_static_images)
+        assets_dir = Path(__file__).parent / 'assets' / 'images'
+        generate_models_static_images(load_obs_data(), pd.DataFrame(), pd.DataFrame(),
+                                      load_cmip_ensemble('cmip6'), assets_dir)
+    except Exception as e:
+        logger.error(f"Failed to regenerate Models vs. Obs static images: {e}")
+
 
 def run_dashboard(host: str = DASHBOARD_HOST, port: int = DASHBOARD_PORT,
                   debug: bool = DEBUG_MODE) -> None:
