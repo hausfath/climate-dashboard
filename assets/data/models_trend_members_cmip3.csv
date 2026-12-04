@@ -1,5 +1,5 @@
 # Per-member warming trends for three windows — CMIP3 (SRES A1B)
-# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-02
+# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-04
 # OLS trends in degC per decade through the latest observed month; source distinguishes individual model ensemble members from the five observational records.
 # These are the values binned in the dashboard's trend histograms.
 # All values in degrees Celsius unless a column says otherwise. Load with pandas.read_csv(..., comment='#').
@@ -87,4 +87,4 @@ period,source,name,trend_c_per_decade
 2011-present,observed,GISTEMP,0.3952
 2011-present,observed,NOAA,0.3752
 2011-present,observed,Berkeley Earth,0.4009
-2011-present,observed,ERA5 (C3S),0.4278
+2011-present,observed,ERA5 (C3S),0.4279

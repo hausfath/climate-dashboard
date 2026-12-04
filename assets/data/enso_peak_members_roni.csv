@@ -1,5 +1,5 @@
 # Forecast peak intensity — RONI (relative Nino 3.4): each ensemble member's Jul 2026-Feb 2027 peak
-# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-03
+# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-04
 # peak_c: the member's maximum monthly value over Jul 2026-Feb 2027, using observed values for completed months and the forecast after them; peak_month: when it occurs; peak_observed: True when the forecast never exceeds the observed peak. Members must run through at least Dec 2026 to be included; a member whose forecast ends in Dec can miss a Jan-Feb peak.
 # Dashboard statistics weight every model equally regardless of ensemble size.
 # All values in degrees Celsius unless a column says otherwise. Load with pandas.read_csv(..., comment='#').
@@ -213,25 +213,25 @@ CanSIPS-CanESM5,ens_017,3.0996,2026-12,False
 CanSIPS-CanESM5,ens_018,3.1291,2027-01,False
 CanSIPS-CanESM5,ens_019,3.0741,2027-01,False
 CanSIPS-CanESM5,ens_020,3.1237,2027-01,False
-CanSIPS-GEM-NEMO,ens_021,2.3000,2026-10,True
+CanSIPS-GEM-NEMO,ens_021,2.2900,2026-10,True
 CanSIPS-GEM-NEMO,ens_022,2.3453,2027-01,False
 CanSIPS-GEM-NEMO,ens_023,2.3123,2026-12,False
-CanSIPS-GEM-NEMO,ens_024,2.3000,2026-10,True
+CanSIPS-GEM-NEMO,ens_024,2.2900,2026-10,True
 CanSIPS-GEM-NEMO,ens_025,2.4017,2026-12,False
 CanSIPS-GEM-NEMO,ens_026,2.3402,2026-12,False
 CanSIPS-GEM-NEMO,ens_027,2.3971,2026-12,False
-CanSIPS-GEM-NEMO,ens_028,2.3000,2026-10,True
-CanSIPS-GEM-NEMO,ens_029,2.3000,2026-10,True
-CanSIPS-GEM-NEMO,ens_030,2.3000,2026-10,True
+CanSIPS-GEM-NEMO,ens_028,2.2900,2026-10,True
+CanSIPS-GEM-NEMO,ens_029,2.2900,2026-10,True
+CanSIPS-GEM-NEMO,ens_030,2.2900,2026-10,True
 CanSIPS-GEM-NEMO,ens_031,2.3275,2026-12,False
 CanSIPS-GEM-NEMO,ens_032,2.3507,2027-01,False
-CanSIPS-GEM-NEMO,ens_033,2.3000,2026-10,True
+CanSIPS-GEM-NEMO,ens_033,2.2900,2026-10,True
 CanSIPS-GEM-NEMO,ens_034,2.4251,2026-12,False
 CanSIPS-GEM-NEMO,ens_035,2.3768,2026-12,False
-CanSIPS-GEM-NEMO,ens_036,2.3000,2026-10,True
-CanSIPS-GEM-NEMO,ens_037,2.3000,2026-10,True
-CanSIPS-GEM-NEMO,ens_038,2.3000,2026-10,True
-CanSIPS-GEM-NEMO,ens_039,2.3000,2026-10,True
+CanSIPS-GEM-NEMO,ens_036,2.2900,2026-10,True
+CanSIPS-GEM-NEMO,ens_037,2.2900,2026-10,True
+CanSIPS-GEM-NEMO,ens_038,2.2900,2026-10,True
+CanSIPS-GEM-NEMO,ens_039,2.2900,2026-10,True
 CanSIPS-GEM-NEMO,ens_040,2.3551,2026-12,False
 DWD,ens_000,4.4723,2026-12,False
 DWD,ens_001,4.5000,2027-02,False
