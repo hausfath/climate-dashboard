@@ -329,6 +329,24 @@ def compute_enso_cards(forecast_df, oni_df, obs_df=None, index_mode="oni"):
                 mm["date"] = mm["target_month"].apply(_target_month_to_date)
                 mm = mm.sort_values("date")
 
+                # Only months still ahead can be the forecast peak. Older
+                # runs kept for models that have not reissued (NMME
+                # missing-model fallback) still carry target months that
+                # have since been observed; on 2026-12-04 a single stale
+                # model's October value (+3.9) became the "forecast peak".
+                cutoff = None
+                if (obs_df is not None and not obs_df.empty
+                        and obs_col in obs_df.columns):
+                    seen = obs_df.dropna(subset=[obs_col])
+                    if not seen.empty:
+                        cutoff = pd.to_datetime(seen["date"]).max()
+                if cutoff is None:
+                    cutoff = (pd.Timestamp.today().normalize().replace(day=1)
+                              - pd.offsets.MonthBegin(1))
+                ahead = mm[pd.to_datetime(mm["date"]) > cutoff]
+                if not ahead.empty:
+                    mm = ahead
+
                 if not mm.empty and fc_col in mm.columns:
                     peak_idx = mm[fc_col].abs().idxmax()
                     peak_row = mm.loc[peak_idx]
