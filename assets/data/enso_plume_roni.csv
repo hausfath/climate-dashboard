@@ -1,5 +1,5 @@
 # Combined ENSO forecast plume — RONI (relative Nino 3.4)
-# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-05
+# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-06
 # p05/p25/p75/p95: model-weighted percentiles across all ensemble members (each model weighted equally regardless of ensemble size); months with fewer than 4 models are dropped.
 # mean_<model>: that model's ensemble-mean forecast; multimodel_median_c: the model-weighted median (forecast only, no observed substitution); observed_c: observed monthly index.
 # Member-level values are in enso_members_roni.csv.
@@ -23,6 +23,6 @@ target_month,p05,p25,p75,p95,multimodel_median_c,mean_BOM,mean_CFSv2,mean_CMCC,m
 2027-03,0.9722,1.4571,2.4696,4.9443,1.9108,1.6514,1.4520,2.2846,1.7977,1.0474,4.0532,2.4653,2.3687,1.5124,5.0568,1.3939,2.4611,1.8084,1.4353,
 2027-04,0.4432,0.9671,2.0920,4.6489,1.4161,1.0782,0.7813,1.9118,1.2694,0.8737,3.8592,2.3053,1.9649,0.8296,4.7096,1.2468,1.8293,1.3057,0.8310,
 2027-05,-0.0890,0.5608,1.4405,4.4568,1.1110,,0.3440,,0.4842,0.8572,,,,,4.2227,1.1134,1.4119,1.0921,,
-2027-06,-2.0639,-0.0782,1.1592,3.9569,0.5908,,0.0159,,-1.6230,0.1596,,,,,3.7005,0.7243,0.9395,0.9119,,
-2027-07,-2.6131,-0.7846,0.2834,1.2474,-0.2397,,-0.2097,,-2.3332,-0.1265,,,,,,0.3060,0.0745,0.0110,,
-2027-08,-2.2848,-1.4964,-0.1369,0.4838,-0.7785,,-0.8381,,-1.9967,0.0295,,,,,,,,-0.3912,,
+2027-06,-2.0677,-0.1409,1.1451,3.9607,0.5883,,0.0159,,-1.6230,0.1596,,,,,3.7005,0.7243,0.9395,0.9200,,
+2027-07,-2.6359,-0.8044,0.2514,1.2514,-0.2507,,-0.2097,,-2.3332,-0.1265,,,,,,0.3060,0.0745,0.0185,,
+2027-08,-2.2859,-1.5499,-0.1383,0.4896,-0.7989,,-0.8381,,-1.9967,0.0295,,,,,,,,-0.3837,,
