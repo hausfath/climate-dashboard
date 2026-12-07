@@ -1,7 +1,7 @@
 # December global mean anomaly by year, with the December 2026 projection (ERA5)
-# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-06
+# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-07
 # Anomalies vs preindustrial 1850-1900 on the C3S monthly basis (monthly offsets and monthly 1991-2020 climatology), matching Copernicus's published monthly values.
-# Projection: median and calibrated quantiles of the ECMWF EC46 46-day ensemble (50 members, init 2026-12-05) blended with 4 days of month-to-date observations; interval widths include verified model-error terms and are capped against overconfidence while the verification archive is short.
+# Projection: median and calibrated quantiles of the ECMWF EC46 46-day ensemble (50 members, init 2026-12-06) blended with 5 days of month-to-date observations; interval widths include verified model-error terms and are capped against overconfidence while the verification archive is short.
 # The current year's monthly_mean_c is left blank (incomplete month); its month-to-date and projection ride in their own columns.
 # All values in degrees Celsius unless a column says otherwise. Load with pandas.read_csv(..., comment='#').
 year,monthly_mean_c,month_to_date_c,projected_c,projection_p05_c,projection_p25_c,projection_p75_c,projection_p95_c,method
@@ -91,4 +91,4 @@ year,monthly_mean_c,month_to_date_c,projected_c,projection_p05_c,projection_p25_
 2023,1.7750,,,,,,,
 2024,1.6886,,,,,,,
 2025,1.4165,,,,,,,
-2026,,2.0643,1.8412,1.6303,1.7603,1.9220,2.0520,ec46_blend
+2026,,2.0473,1.8400,1.6370,1.7621,1.9178,2.0429,ec46_blend
