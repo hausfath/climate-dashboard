@@ -1,5 +1,5 @@
 {
- "init": "Nov 2026",
+ "init": "Dec 2026",
  "seasons": {
   "DJF": {
    "label": "Dec 2026–Feb 2027",
@@ -123,7 +123,7 @@
   },
   "MAM": {
    "label": "Mar–May 2027",
-   "n": 5,
+   "n": 12,
    "models": [
     {
      "id": "CFSv2",
@@ -144,6 +144,34 @@
     {
      "id": "NCAR_CESM1",
      "label": "NCAR CESM1"
+    },
+    {
+     "id": "ecmwf",
+     "label": "ECMWF"
+    },
+    {
+     "id": "ukmo",
+     "label": "UK Met Office"
+    },
+    {
+     "id": "meteo_france",
+     "label": "Météo-France"
+    },
+    {
+     "id": "dwd",
+     "label": "DWD Germany"
+    },
+    {
+     "id": "cmcc",
+     "label": "CMCC Italy"
+    },
+    {
+     "id": "jma",
+     "label": "JMA Japan"
+    },
+    {
+     "id": "bom",
+     "label": "BoM Australia"
     }
    ],
    "win": [
@@ -151,7 +179,7 @@
     3
    ],
    "sub": "2027",
-   "source": "NMME (C3S runs end in Apr)"
+   "source": "NMME + Copernicus C3S"
   }
  },
  "strong_events": [
@@ -227,8 +255,8 @@
  "n_map_regions": 26,
  "obs_source": "GPCC Full Data Monthly v2025 (1° land), GPCP / station composites for islands",
  "model_horizon": {
-  "all": "Apr 2027",
-  "nmme": "Jul 2027"
+  "all": "May 2027",
+  "nmme": "Aug 2027"
  },
  "n_all": 12,
  "n_nmme": 5,

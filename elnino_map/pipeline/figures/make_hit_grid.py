@@ -81,8 +81,8 @@ def model_txt(key, spec):
     6 NMME models for windows beyond it), from model_patterns/window_tests.py. Temperature rows keep their season."""
     if key in WT.index and WT.loc[key].test not in ("unchanged (temperature)",):
         r = WT.loc[key]
-        if r.test == "beyond range":
-            return "beyond range", False
+        if r.test == "beyond range" or pd.isna(r.agree):   # no count: beyond range, or in range with no test region
+            return "beyond range", False                   # (N & central India once Jun-Jul 2027 came into the NMME horizon)
         return f"{int(r.agree)} of {int(r.n)}" + (" †" if spec == "dagger" else ""), spec == "dagger"
     if spec is None:
         return "beyond range", False

@@ -163,7 +163,7 @@ function regionCardHTML(key, R, ctx) {
     s += modelTilesHTML(M, M.members, { season: S?.label, where: 'averaged over the region' });
     s += `<div class="tiles-foot"><span>Model average <b>${Math.round(100 + M.mmm_pct)}%</b> of ${REF()}</span><span>${esc(src)}, ${esc(ctx.meta.init)} start</span></div>${M.note ? `<p class="nomodels" style="margin-top:8px;font-size:12px">${esc(M.note)}</p>` : ''}</section>`;
   } else if (!off) {
-    s += `<section class="ev"><div class="ev-lbl">This year's forecast models</div><p class="nomodels">${isTemp(R) ? 'Temperature region: the model check on this map covers rainfall only.' : 'This window is beyond the range of current seasonal forecasts.'}</p></section>`;
+    s += `<section class="ev"><div class="ev-lbl">This year's forecast models</div><p class="nomodels">${isTemp(R) ? 'Temperature region: the model check on this map covers rainfall only.' : (R.models_status === 'passed' ? `Most of this region's season is already over, so the ${esc(ctx.meta.init)} forecasts are not checked against it.` : 'This window is beyond the range of current seasonal forecasts.')}</p></section>`;
   }
   s += litHTML(L);
   if (ctx.nav) s += `<div class="c-nav"><button class="btn" type="button" data-go="${ctx.nav.prev}">← ${esc(ctx.nav.prevTitle)}</button><button class="btn" type="button" data-go="${ctx.nav.next}">${esc(ctx.nav.nextTitle)} →</button></div>`;

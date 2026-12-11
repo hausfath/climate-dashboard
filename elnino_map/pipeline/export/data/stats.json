@@ -1,5 +1,5 @@
 {
- "init": "Nov 2026",
+ "init": "Dec 2026",
  "p2027_warmest": {
   "ONI": 0.935,
   "RONI": 0.941
@@ -61,7 +61,7 @@
    26
   ]
  },
- "sst_nino34_djf_3model": 2.9,
+ "sst_nino34_djf_3model": 2.91,
  "strong_events": [
   1957,
   1965,

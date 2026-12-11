@@ -43,11 +43,13 @@ NMME_MISSING = [m for m in NMME_ALL if m not in NMME]
 
 
 def _leads():
-    nm = next(NMME_DIR.glob("*.prate.*.nc"), None)
     c3 = C3S_DIR / "ecmwf_tprate.nc"
-    if nm is None or not c3.exists():
+    if not NMME or not c3.exists():
         raise SystemExit(f"raw forecast files for {INIT_YM} missing under {RAW} (need nmme_{INIT_YM}/ and c3s_{INIT_YM}/)")
-    n = xr.open_dataset(nm, decode_times=False).fcst.shape[0]
+    # Shortest per-model horizon. The NMME multi-model-mean file carries 12 leads against the models' 9, so taking
+    # whichever file a glob returns first made the horizon depend on directory order (11 Dec 2026).
+    n = min(xr.open_dataset(NMME_DIR / f"{m}.prate.{INIT_YM}.ENSMEAN.anom.nc", decode_times=False).fcst.shape[0]
+            for m in NMME)
     c = int(xr.open_dataset(c3).forecastMonth.size)
     return n, c
 

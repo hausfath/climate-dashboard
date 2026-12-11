@@ -1,17 +1,17 @@
 [1] NMME prate: equal-weight mean of 5 model ENSMEANs vs CPC NMME.ENSMEAN file: pattern r min 1.0000 over 9 leads; max |diff| 3.81e-06
 [1] NMME tmp2m: equal-weight mean of 5 model ENSMEANs vs CPC NMME.ENSMEAN file: pattern r min 1.0000 over 9 leads; max |diff| 0
-[2] DJF C3S ncep vs NMME CFSv2: precip r 0.976, T2m r 0.975
-[2] DJF C3S eccc vs NMME CanESM5+GEM5.2_NEMO: precip r 0.977, T2m r 0.954
-[2] DJF C3S ncep vs NMME CFSv2: precip r 0.976, T2m r 0.975
-[2] DJF C3S eccc vs NMME CanESM5+GEM5.2_NEMO: precip r 0.977, T2m r 0.954
-[3] NMME prob target 802: r(Pabove-Pbelow, ENSMEAN mean of lead months) {'months 0-2': np.float64(0.721), 'months 1-3': np.float64(0.699), 'months 2-4': np.float64(0.65), 'months 3-5': np.float64(0.606)}
-[3] NMME prob target 803: r(Pabove-Pbelow, ENSMEAN mean of lead months) {'months 0-2': np.float64(0.702), 'months 1-3': np.float64(0.732), 'months 2-4': np.float64(0.709), 'months 3-5': np.float64(0.668)}
-[3] NMME prob target 804: r(Pabove-Pbelow, ENSMEAN mean of lead months) {'months 0-2': np.float64(0.639), 'months 1-3': np.float64(0.69), 'months 2-4': np.float64(0.702), 'months 3-5': np.float64(0.685)}
+[2] DJF C3S ncep vs NMME CFSv2: precip r 0.981, T2m r 0.962
+[2] DJF C3S eccc vs NMME CanESM5+GEM5.2_NEMO: precip r 0.980, T2m r 0.949
+[2] DJF C3S ncep vs NMME CFSv2: precip r 0.981, T2m r 0.962
+[2] DJF C3S eccc vs NMME CanESM5+GEM5.2_NEMO: precip r 0.980, T2m r 0.949
+[3] NMME prob target 803: r(Pabove-Pbelow, ENSMEAN mean of lead months) {'months 0-2': np.float64(0.708), 'months 1-3': np.float64(0.683), 'months 2-4': np.float64(0.648), 'months 3-5': np.float64(0.605)}
+[3] NMME prob target 804: r(Pabove-Pbelow, ENSMEAN mean of lead months) {'months 0-2': np.float64(0.688), 'months 1-3': np.float64(0.706), 'months 2-4': np.float64(0.691), 'months 3-5': np.float64(0.663)}
+[3] NMME prob target 805: r(Pabove-Pbelow, ENSMEAN mean of lead months) {'months 0-2': np.float64(0.621), 'months 1-3': np.float64(0.663), 'months 2-4': np.float64(0.688), 'months 3-5': np.float64(0.691)}
 [4] DJF CFSv2: trend offset removed, 60S-60N land mean 0.61 °C
 [4] DJF GEM5.2_NEMO: trend offset removed, 60S-60N land mean 0.88 °C
 [4] DJF ecmwf: trend offset removed, 60S-60N land mean 0.64 °C
-[5] DJF: fraction of 60S-60N land with >=80% models warm, raw 0.91; trend-adjusted robust warm 0.63, robust cold 0.06
+[5] DJF: fraction of 60S-60N land with >=80% models warm, raw 0.89; trend-adjusted robust warm 0.63, robust cold 0.06
 [4] DJF CFSv2: trend offset removed, 60S-60N land mean 0.61 °C
 [4] DJF GEM5.2_NEMO: trend offset removed, 60S-60N land mean 0.88 °C
 [4] DJF ecmwf: trend offset removed, 60S-60N land mean 0.64 °C
-[5] DJF: fraction of 60S-60N land with >=80% models warm, raw 0.91; trend-adjusted robust warm 0.63, robust cold 0.06
+[5] DJF: fraction of 60S-60N land with >=80% models warm, raw 0.89; trend-adjusted robust warm 0.63, robust cold 0.06

@@ -180,3 +180,27 @@ September bundle exactly (seasonal fields and metrics to 0, grid files and `regi
   mostly past → no model check. Mekong and NE Brazil gain C3S coverage (Mar–Apr, 12/12). Elsewhere every
   region keeps all or all-but-one model on the literature side.
 - **P(2027 warmest)** extract refreshed from the 17 Nov operational forecast: ONI 93.5 %, RONI 94.1 %.
+
+## December 2026 refresh (11 Dec 2026)
+
+- **Inputs.** NMME December start (CPC folder 2026120800; 5 models, NASA GEOS absent for the second month) and
+  all nine C3S systems (December start, fetched 11 Dec). Seasons: Dec–Feb, Jan–Feb, Jan–Mar and Mar–May; C3S now
+  reaches May, so Mar–May is a 12-system season for the first time (it was NMME-only, 5 models, in November).
+- **Validation.** Check [1] reproduces CPC's NMME mean (r = 1.0000, both variables); check [3] has the first
+  tercile target (803) correlating best with lead months 0–2 (0.708). DJF SST layer: 2 models, Niño 3.4 2.91 °C
+  (2.90 in November, same two models); the same two models' member means in the dashboard's NMME file give 2.91.
+- **Windows mostly past → no model check.** Under the half-coverage rule, Indonesia & Maritime Continent
+  (Sep–Dec), Horn of Africa, Sri Lanka, UK/central Europe (Oct–Dec) and central Chile (Oct–Nov) join SE Australia
+  with no check. The card now says the season is mostly over (`models_status = "passed"` in regions.json) instead
+  of "beyond the range of current seasonal forecasts", which stays for windows past the horizon.
+- **Region checks (12 systems).** 18 of 20 checked regions have at least 11 of 12 systems on the literature side.
+  Changes from November: Southern Africa 11 → 10/12, Mekong (now Mar–May) 12 → 11/12, SW US 12 → 11/12; Ohio
+  Valley (unmapped) 1 → 0/12. Largest shifts in the model average: Peru/Ecuador coast +134% → +158%, Antilles
+  +93% → +73%, N California +37% → +23%, central Pacific +143% → +127% (window now Dec–May).
+- **Fixes.** (1) `initcfg._leads` took the NMME horizon from whichever file a glob returned first; the NMME-mean
+  file has 12 leads against the models' 9, so the result depended on directory order (it returned 12 this month
+  and process.py failed). It now takes the shortest per-model horizon. (2) `make_hit_grid.model_txt` crashed on a
+  row with a window in range but no test region (N & central India, Jun–Aug 2027); such rows read as no check.
+- **Not refreshed.** P(2027 warmest) extract is still the 17 Nov operational forecast (ONI 93.5 %, RONI 94.1 %).
+- **Known limit for January.** `windows.obs_window` anchors every window on the start year, so a January 2027
+  start would read "DJF" as Dec 2027–Feb 2028. The event year needs to be pinned before the next refresh.

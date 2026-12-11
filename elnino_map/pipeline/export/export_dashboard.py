@@ -118,7 +118,12 @@ for key, R in {**regions["regions"], **regions["extras"]}.items():
         continue
     old = R["models"]
     if r.test == "beyond range":
-        R["models"] = None; changed.append(f"{key}: beyond range"); continue
+        # No check, for one of two reasons the card must word differently: the window is mostly over (Oct–Dec
+        # regions from a December start) or mostly beyond the forecast horizon (11 Dec 2026).
+        w = WN.obs_window(r.obs_window)
+        R["models"] = None
+        R["models_status"] = "passed" if sum(m < WN.INIT for m in w) > len(w) / 2 else "beyond"
+        changed.append(f"{key}: no check ({R['models_status']})"); continue
     months, kind = WN.model_window(r.obs_window)
     T = BASELINE == "typical"
     c_agree, c_alt, c_poly = ("typ_agree", "typ_alt_agree", "typ_poly_agree") if T else ("agree", "alt_agree", "poly_agree")
