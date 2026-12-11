@@ -1,29 +1,29 @@
 # Annual global mean surface temperature anomaly (ERA5)
-# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-10
+# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-11
 # Calendar-year means of the daily anomalies vs preindustrial 1850-1900; the current year is a year-to-date mean. Complete years match the C3S annual values (day-weighted, offset 0.88) to 0.0003 degC.
 # ENSO-removed column as in timeseries_daily.csv.
 # Source: ECMWF ERA5 via Copernicus Climate Pulse.
 # All values in degrees Celsius unless a column says otherwise. Load with pandas.read_csv(..., comment='#').
 year,annual_mean_c,annual_mean_enso_removed_c,n_days,status
 1940,0.1943,0.1355,366,complete
-1941,0.2387,0.0809,365,complete
+1941,0.2387,0.0810,365,complete
 1942,0.1488,0.0802,365,complete
-1943,0.1535,0.2511,365,complete
+1943,0.1535,0.2510,365,complete
 1944,0.3448,0.3949,366,complete
 1945,0.2069,0.2906,365,complete
 1946,0.2089,0.2869,365,complete
-1947,0.2537,0.2982,365,complete
-1948,0.1924,0.2116,366,complete
+1947,0.2537,0.2981,365,complete
+1948,0.1924,0.2115,366,complete
 1949,0.2257,0.2686,365,complete
-1950,0.1145,0.2602,365,complete
+1950,0.1145,0.2601,365,complete
 1951,0.2483,0.2939,365,complete
 1952,0.2295,0.1973,366,complete
 1953,0.3074,0.2486,365,complete
-1954,0.1102,0.0923,365,complete
+1954,0.1102,0.0924,365,complete
 1955,0.0933,0.1969,365,complete
-1956,0.0326,0.1806,366,complete
+1956,0.0326,0.1805,366,complete
 1957,0.2819,0.2822,365,complete
-1958,0.3479,0.2065,365,complete
+1958,0.3479,0.2066,365,complete
 1959,0.3131,0.2351,365,complete
 1960,0.2669,0.2420,366,complete
 1961,0.3427,0.3386,365,complete
@@ -36,28 +36,28 @@ year,annual_mean_c,annual_mean_enso_removed_c,n_days,status
 1968,0.1989,0.2324,366,complete
 1969,0.3311,0.2502,365,complete
 1970,0.3037,0.2657,365,complete
-1971,0.1506,0.2676,365,complete
+1971,0.1506,0.2675,365,complete
 1972,0.2859,0.3037,366,complete
 1973,0.3875,0.3414,365,complete
-1974,0.1141,0.2723,365,complete
-1975,0.1370,0.2936,365,complete
-1976,0.0683,0.1993,366,complete
-1977,0.3550,0.3122,365,complete
+1974,0.1141,0.2722,365,complete
+1975,0.1370,0.2935,365,complete
+1976,0.0683,0.1992,366,complete
+1977,0.3550,0.3123,365,complete
 1978,0.2959,0.2566,365,complete
 1979,0.4533,0.4287,365,complete
 1980,0.5818,0.5303,366,complete
 1981,0.6162,0.6328,365,complete
-1982,0.4170,0.3718,365,complete
-1983,0.6108,0.4438,365,complete
+1982,0.4170,0.3719,365,complete
+1983,0.6108,0.4439,365,complete
 1984,0.3992,0.4302,366,complete
-1985,0.3597,0.4684,365,complete
+1985,0.3597,0.4683,365,complete
 1986,0.4468,0.4902,365,complete
 1987,0.6027,0.4653,365,complete
 1988,0.6350,0.6045,366,complete
-1989,0.5163,0.6617,365,complete
+1989,0.5163,0.6616,365,complete
 1990,0.7491,0.7744,365,complete
 1991,0.6922,0.6346,365,complete
-1992,0.4603,0.3171,366,complete
+1992,0.4603,0.3172,366,complete
 1993,0.5068,0.4327,365,complete
 1994,0.5447,0.4933,365,complete
 1995,0.7190,0.6781,365,complete
@@ -65,15 +65,15 @@ year,annual_mean_c,annual_mean_enso_removed_c,n_days,status
 1997,0.7138,0.6744,365,complete
 1998,0.9008,0.7510,365,complete
 1999,0.6314,0.7460,365,complete
-2000,0.6264,0.7949,366,complete
+2000,0.6264,0.7948,366,complete
 2001,0.7890,0.8943,365,complete
 2002,0.8849,0.8865,365,complete
-2003,0.8727,0.8071,365,complete
+2003,0.8727,0.8072,365,complete
 2004,0.8086,0.7546,366,complete
 2005,0.9730,0.9175,365,complete
-2006,0.9240,0.9492,365,complete
+2006,0.9240,0.9491,365,complete
 2007,0.9168,0.9345,365,complete
-2008,0.7849,0.9417,366,complete
+2008,0.7849,0.9416,366,complete
 2009,0.9155,0.9836,365,complete
 2010,1.0098,0.9891,365,complete
 2011,0.8701,1.0018,365,complete
@@ -81,14 +81,14 @@ year,annual_mean_c,annual_mean_enso_removed_c,n_days,status
 2013,0.9473,0.9905,365,complete
 2014,0.9881,0.9982,365,complete
 2015,1.1366,0.9997,365,complete
-2016,1.3181,1.1058,366,complete
+2016,1.3181,1.1059,366,complete
 2017,1.2234,1.1830,365,complete
 2018,1.1444,1.1635,365,complete
 2019,1.2802,1.1904,365,complete
-2020,1.3106,1.2606,366,complete
-2021,1.1555,1.2448,365,complete
+2020,1.3106,1.2607,366,complete
+2021,1.1555,1.2447,365,complete
 2022,1.1819,1.3159,365,complete
 2023,1.4828,1.5072,365,complete
 2024,1.5991,1.4676,366,complete
 2025,1.4715,1.4695,365,complete
-2026,1.5768,1.5146,342,year_to_date
+2026,1.5776,1.5148,343,year_to_date
