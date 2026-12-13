@@ -1,5 +1,5 @@
 # This year vs every year since 1982 — daily tropical-belt (20S-20N) mean SST anomaly
-# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-12
+# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-13
 # Anomalies vs centered 30-year day-of-year climatologies (the ONI convention: each year measured against its own era, windows clamped at the record edges, current year excluded), so the warming trend is removed and years compare as ENSO states.
 # Feb 29 values are mapped to day-of-year 59 (Feb 28) so years align.
 # Source: NOAA OISST v2.1 daily box means.
@@ -16399,14 +16399,14 @@ date,year,day_of_year,anomaly_c
 2026-11-17,2026,321,1.164
 2026-11-18,2026,322,1.157
 2026-11-19,2026,323,1.152
-2026-11-20,2026,324,1.164
-2026-11-21,2026,325,1.156
-2026-11-22,2026,326,1.159
-2026-11-23,2026,327,1.210
-2026-11-24,2026,328,1.212
-2026-11-25,2026,329,1.227
-2026-11-26,2026,330,1.227
-2026-11-27,2026,331,1.213
+2026-11-20,2026,324,1.173
+2026-11-21,2026,325,1.175
+2026-11-22,2026,326,1.184
+2026-11-23,2026,327,1.205
+2026-11-24,2026,328,1.190
+2026-11-25,2026,329,1.198
+2026-11-26,2026,330,1.211
+2026-11-27,2026,331,1.214
 2026-11-28,2026,332,1.223
 2026-11-29,2026,333,1.253
 2026-11-30,2026,334,1.281
@@ -16421,3 +16421,4 @@ date,year,day_of_year,anomaly_c
 2026-12-09,2026,343,1.297
 2026-12-10,2026,344,1.299
 2026-12-11,2026,345,1.292
+2026-12-12,2026,346,1.269
