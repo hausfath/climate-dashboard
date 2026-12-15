@@ -95,7 +95,10 @@ Two design points worth noting:
 Two layers:
 
 1. **Regression residual spread.** The standard deviation of in-sample
-   residuals (floored at 0.02 °C) gives the baseline 1σ uncertainty. This
+   residuals gives the baseline 1σ uncertainty, with a floor of 0.02 °C that
+   shrinks in the last seven weeks of the year to 0.15 °C × the share of the
+   year still unobserved (the most the remaining days can plausibly move the
+   annual mean). This
    shrinks naturally through the year as the YTD features pin down the
    annual mean (≈0.09 °C in January, ≈0.04 °C by mid-year).
 
@@ -108,6 +111,20 @@ Two layers:
    propagate it through the regression, and add Gaussian residual noise.
    The reported interval is the 2.5–97.5 percentile of the draws. If the
    ENSO ensemble is unavailable, the interval falls back to analytic ±2σ.
+
+### December: the year is completed from the monthly projection
+
+Once the latest ERA5 day is in December, the annual prediction no longer
+comes from the regression. It is the day-weighted mean of the observed days
+plus the remaining days implied by the December monthly projection (EC46
+blend, below), each on the C3S daily preindustrial offset
+(`final_month_annual` in `src/dashboard.py`). Its 1σ is the December
+projection's 5–95 % range scaled by 31/365 and divided by 3.29, and the rank
+probabilities are 10,000 normal draws around it. The regression has no
+information about the forecast for the rest of the month, so the annual card
+and rank table would otherwise disagree with the monthly panel. If no monthly
+projection is available, or the daily record has gaps, the regression is used
+with residual-only draws.
 
 ## Daily Update and Projection Tracking
 

@@ -1239,6 +1239,63 @@ def generate_all_static_images(df: pd.DataFrame, output_dir: Path, enso_df: pd.D
     logger.info("All static images generated successfully")
 
 
+def _annual_resid_floor(days_remaining: int, days_in_year: int = 365) -> float:
+    """Lower bound on the annual prediction's 1-sigma.
+
+    0.02 C for most of the year; in the last weeks it shrinks with the share
+    of the year still unobserved, since the remaining days (taken at a generous
+    0.15 C 1-sigma on their mean) cannot move the annual mean by more than
+    that. A constant 0.02 C (used until 2026-12-15) was ~3x too wide by
+    mid-December and held P(record) near 50% whenever the central estimate sat
+    close to the record.
+    """
+    return float(min(0.02, 0.15 * max(int(days_remaining), 0) / days_in_year))
+
+
+def final_month_annual(df: pd.DataFrame):
+    """Annual-mean projection in December, built from the monthly projection.
+
+    With only December open, the year is completed directly: observed days
+    plus the remaining days implied by the December projection (EC46 blend or
+    its fallback), each on the C3S daily preindustrial offset. This keeps the
+    annual card, rank probabilities and history consistent with the monthly
+    panel; the cross-year regression knows nothing of the forecast for the
+    rest of the month (2026-12-13: regression 1.595 C vs 1.589 C implied by
+    the December projection). Returns {'prediction', 'sigma', 'days_remaining'}
+    or None outside December / when no monthly projection is available.
+    """
+    import calendar as _cal
+    latest = df['date'].max()
+    if latest.month != 12:
+        return None
+    try:
+        year = int(latest.year)
+        df_adj = adjust_anomalies_to_preindustrial(df)
+        df_mon = adjust_anomalies_to_preindustrial(df, offset='monthly')
+        mp = get_monthly_projection(df_mon)
+        pred, lo, hi = mp.get('prediction'), mp.get('lo95'), mp.get('hi95')
+        if pred is None or lo is None or hi is None:
+            return None
+        obs = df_adj[df_adj['year'] == year]
+        dec_mon = df_mon[(df_mon['year'] == year) & (df_mon['month'] == 12)]
+        rem = pd.date_range(latest + pd.Timedelta(days=1), f"{year}-12-31")
+        n_year = 366 if _cal.isleap(year) else 365
+        if len(obs) + len(rem) != n_year:
+            return None  # gaps in the daily record: keep the regression
+        shift = float(preindustrial_offset(rem).sum()
+                      - monthly_preindustrial_offset(rem).sum()) if len(rem) else 0.0
+
+        def annual(dec_mean):
+            rem_sum = 31 * dec_mean - dec_mon['anomaly'].sum() + shift
+            return float((obs['anomaly'].sum() + rem_sum) / n_year)
+
+        sigma = (annual(hi) - annual(lo)) / (2 * 1.645)
+        return {'prediction': annual(pred), 'sigma': max(float(sigma), 1e-9),
+                'days_remaining': int(len(rem))}
+    except Exception:
+        return None
+
+
 def create_annual_prediction_plot(df: pd.DataFrame, enso_df: pd.DataFrame = None, dark_mode: bool = False) -> go.Figure:
     """
     Create a plot showing historical annual temperatures and 2026 prediction.
@@ -1359,7 +1416,8 @@ def create_annual_prediction_plot(df: pd.DataFrame, enso_df: pd.DataFrame = None
         # Calculate uncertainty from residuals
         y_pred = model.predict(X_scaled)
         residuals = y - y_pred
-        uncertainty = max(np.std(residuals), 0.02)
+        _days_left = (pd.Timestamp(f"{int(current_year)}-12-31") - df_adj['date'].max()).days
+        uncertainty = max(np.std(residuals), _annual_resid_floor(_days_left))
 
         # Generate predictions for historical years (for plotting trend line)
         for _, row in train_df.iterrows():
@@ -1419,6 +1477,12 @@ def create_annual_prediction_plot(df: pd.DataFrame, enso_df: pd.DataFrame = None
                         lb, ub = mc['lb'], mc['ub']
                 except Exception:
                     pass  # fall back to analytic ±2σ
+
+                # December: complete the year from the monthly projection
+                _fin = final_month_annual(df)
+                if _fin is not None:
+                    pred = _fin['prediction']
+                    lb, ub = pred - 2 * _fin['sigma'], pred + 2 * _fin['sigma']
 
                 predictions.append({
                     'year': current_year,
@@ -1662,12 +1726,20 @@ def calculate_projection_for_date(df: pd.DataFrame, target_date: pd.Timestamp, e
 
     # Calculate uncertainty from residuals
     residuals = y - model.predict(X_scaled)
-    uncertainty = max(np.std(residuals), 0.02)
+    _days_left = (pd.Timestamp(f"{int(current_year)}-12-31") - pd.Timestamp(target_date)).days
+    uncertainty = max(np.std(residuals), _annual_resid_floor(_days_left))
 
     # Make prediction for current year
     X_pred = np.array([[current_year, prior_year_anomaly, enso_obs_val, enso_future_val, trailing_30d_anomaly, ytd_anomaly]])
     X_pred_scaled = scaler.transform(X_pred)
     prediction = model.predict(X_pred_scaled)[0]
+
+    # December, latest day only (the monthly projection exists only for the
+    # live data edge): complete the year from the monthly projection
+    if pd.Timestamp(target_date) == df['date'].max():
+        _fin = final_month_annual(df)
+        if _fin is not None:
+            prediction, uncertainty = _fin['prediction'], _fin['sigma']
 
     days_elapsed = len(ytd_data)
 
@@ -2075,7 +2147,9 @@ def create_statistics_cards(df: pd.DataFrame) -> dict:
 
                 # Calculate uncertainty
                 residuals = y - model.predict(X_scaled)
-                annual_err = max(np.std(residuals), 0.02)
+                _days_left = (pd.Timestamp(f"{int(current_year)}-12-31") - latest_date).days
+                _floor = _annual_resid_floor(_days_left)
+                annual_err = max(np.std(residuals), _floor)
 
                 # Get separate ENSO values for current year
                 enso_ytd = enso_df[(enso_df['year'] == current_year) & (enso_df['month'] <= current_month)]
@@ -2114,7 +2188,7 @@ def create_statistics_cards(df: pd.DataFrame) -> dict:
                             )
                             # Express the (possibly asymmetric) MC CI as a half-width
                             # so existing ±-style display logic stays sensible.
-                            annual_err = max((mc['ub'] - mc['lb']) / 4.0, 0.02)
+                            annual_err = max((mc['ub'] - mc['lb']) / 4.0, _floor)
                             mc_draws = np.asarray(mc['draws'])
                         elif int(current_month) == 12:
                             # December: no ENSO months of the year remain to
@@ -2126,6 +2200,14 @@ def create_statistics_cards(df: pd.DataFrame) -> dict:
                                 0.0, annual_err, size=10000)
                     except Exception:
                         pass  # fall back to analytic residual std
+
+                    # December: complete the year from the monthly projection
+                    # so the card and rank table agree with the monthly panel
+                    _fin = final_month_annual(df)
+                    if _fin is not None:
+                        annual_pred, annual_err = _fin['prediction'], _fin['sigma']
+                        mc_draws = annual_pred + np.random.default_rng(0).normal(
+                            0.0, annual_err, size=10000)
     except Exception as e:
         pass  # Use default if prediction fails
 
@@ -2779,8 +2861,8 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
                                   style={'padding': '14px 20px'}),
                     caption="Likelihood of each final rank against the historical "
                             "record, from a Monte Carlo over the ENSO multi-model "
-                            "ensemble plus regression residuals (residuals only in "
-                            "December, when no forecast months remain).",
+                            "ensemble plus regression residuals (in December, from "
+                            "the December monthly projection).",
                     csv_href='/assets/data/rank_probabilities.csv'),
             L.panel(f"How the {stats['current_year']} projection has evolved",
                     img_id='projection-history-img',
