@@ -1,5 +1,5 @@
 # Climate models vs observations — CMIP3 (SRES A1B), baseline 1951-1980
-# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-17
+# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-18
 # Monthly means, all series referenced to 1951-1980. model_mean/p05/p95: ensemble mean and 5th-95th percentile across members.
 # Observation columns: HadCRUT5, GISTEMP, NOAA, Berkeley Earth, ERA5, JRA-3Q.
 # The dashboard's 12-month view is a 12-month rolling mean of these monthly columns.
@@ -1527,8 +1527,8 @@ date,model_mean_c,model_p05_c,model_p95_c,hadcrut5,gistemp,noaa,berkeley,coperni
 2026-06-01,1.1290,0.8300,1.6097,1.1661,1.1701,1.0727,1.2170,1.1654,1.1525,1.1658
 2026-07-01,1.1289,0.7897,1.5904,1.1915,1.2401,1.1727,1.2650,1.2706,1.2499,1.2450
 2026-08-01,1.1083,0.8025,1.6171,1.3844,1.4401,1.2827,1.4540,1.4543,1.4522,1.4461
-2026-09-01,1.1419,0.8413,1.6405,1.3634,1.3901,1.3127,1.4030,1.4529,1.4311,1.3965
-2026-10-01,1.1373,0.8454,1.6959,,1.5401,1.3527,1.5710,1.5765,1.5137,1.5401
+2026-09-01,1.1419,0.8413,1.6405,1.3694,1.3901,1.3127,1.4030,1.4529,1.4311,1.3965
+2026-10-01,1.1373,0.8454,1.6959,1.4886,1.5401,1.3527,1.5710,1.5765,1.5137,1.5269
 2026-11-01,1.1382,0.8190,1.6354,,1.7201,1.6027,1.7400,1.8289,1.7975,1.7400
 2026-12-01,1.1363,0.7851,1.6444,,,,,,,
 2027-01-01,1.1337,0.8474,1.6349,,,,,,,

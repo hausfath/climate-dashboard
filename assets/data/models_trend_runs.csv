@@ -1,5 +1,5 @@
 # Warming trends of every model run and each temperature record for three windows (CMIP3 SRES A1B, CMIP5 RCP4.5, CMIP6 SSP2-4.5)
-# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-17
+# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-18
 # source: model_run = one run (the values behind the violins, with their weights); model_mean = mean over a model's runs (the open circles); observed = one temperature record.
 # Model trends: OLS on annual global-mean tas for every joined historical + scenario run from ESGF (CMIP3 20C3M + SRES A1B, CMIP5 historical + RCP4.5, CMIP6 historical + SSP2-4.5). A run enters a window only if it has every year. Run weight = 1/(runs of that model x models in the window), so each model counts equally; percentiles are weighted.
 # Observed trends: OLS on annual means of each record. The current year is included as a year-to-date mean once nine months are available; otherwise windows end in the last complete year.
@@ -7,7 +7,7 @@
 # JRA-3Q: global mean of 2 m temperature (analysis over land, background over ocean; Kosaka et al. 2024, doi:10.2151/jmsj.2024-004) from the Japan Meteorological Agency monthly statistics on NSF NCAR GDEX (doi:10.5065/PH0D-MH18), licensed CC BY-NC-SA 4.0; the jra3q column carries that licence.
 # All values in degrees Celsius unless a column says otherwise. Load with pandas.read_csv(..., comment='#').
 window,start_year,end_year,source,generation,model,run,n_runs_of_model,weight,trend_c_per_decade
-Since 1970,1970,2026,observed,,HadCRUT5,,,,0.20907
+Since 1970,1970,2026,observed,,HadCRUT5,,,,0.20959
 Since 1970,1970,2026,observed,,GISTEMP,,,,0.20651
 Since 1970,1970,2026,observed,,NOAA,,,,0.19766
 Since 1970,1970,2026,observed,,Berkeley Earth,,,,0.21084
@@ -718,7 +718,7 @@ Since 1970,1970,2026,model_mean,CMIP6,NorESM2-LM,,3.00000,,0.18777
 Since 1970,1970,2026,model_mean,CMIP6,NorESM2-MM,,2.00000,,0.17772
 Since 1970,1970,2026,model_mean,CMIP6,TaiESM1,,1.00000,,0.27201
 Since 1970,1970,2026,model_mean,CMIP6,UKESM1-0-LL,,14.00000,,0.33868
-Past 30 years,1997,2026,observed,,HadCRUT5,,,,0.23988
+Past 30 years,1997,2026,observed,,HadCRUT5,,,,0.24172
 Past 30 years,1997,2026,observed,,GISTEMP,,,,0.25871
 Past 30 years,1997,2026,observed,,NOAA,,,,0.25153
 Past 30 years,1997,2026,observed,,Berkeley Earth,,,,0.25288
@@ -1429,7 +1429,7 @@ Past 30 years,1997,2026,model_mean,CMIP6,NorESM2-LM,,3.00000,,0.17557
 Past 30 years,1997,2026,model_mean,CMIP6,NorESM2-MM,,2.00000,,0.23680
 Past 30 years,1997,2026,model_mean,CMIP6,TaiESM1,,1.00000,,0.36738
 Past 30 years,1997,2026,model_mean,CMIP6,UKESM1-0-LL,,14.00000,,0.45294
-Past 15 years,2012,2026,observed,,HadCRUT5,,,,0.35116
+Past 15 years,2012,2026,observed,,HadCRUT5,,,,0.35830
 Past 15 years,2012,2026,observed,,GISTEMP,,,,0.39498
 Past 15 years,2012,2026,observed,,NOAA,,,,0.37054
 Past 15 years,2012,2026,observed,,Berkeley Earth,,,,0.40238

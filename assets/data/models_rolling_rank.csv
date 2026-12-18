@@ -1,5 +1,5 @@
 # Rank of the observed 15-year warming trend among CMIP3, CMIP5 and CMIP6 runs, by window
-# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-17
+# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-18
 # *_pct_runs_below_obs: weighted share (percent) of model runs whose trend over the window is below the observed trend, averaged over the available temperature records (n_obs). Trend columns are degC per decade.
 # Windows overlap, so consecutive rows are not independent.
 # Model trends: OLS on annual global-mean tas for every joined historical + scenario run from ESGF (CMIP3 20C3M + SRES A1B, CMIP5 historical + RCP4.5, CMIP6 historical + SSP2-4.5). A run enters a window only if it has every year. Run weight = 1/(runs of that model x models in the window), so each model counts equally; percentiles are weighted.
@@ -50,4 +50,4 @@ start_year,end_year,obs_median_trend,n_obs,cmip3_pct_runs_below_obs,cmip3_median
 2009,2023,0.3094,6,76.2285,0.2132,24,78.7016,0.2146,43,54.7869,0.2969,48
 2010,2024,0.3618,6,96.8634,0.2181,24,90.1873,0.2215,43,67.9342,0.3038,48
 2011,2025,0.3855,6,98.1250,0.2302,24,97.1512,0.2440,43,70.8747,0.3187,48
-2012,2026,0.3941,6,95.3472,0.2276,24,90.6072,0.2463,43,66.2809,0.3395,48
+2012,2026,0.3941,6,95.4861,0.2276,24,90.7817,0.2463,43,66.4811,0.3395,48
