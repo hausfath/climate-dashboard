@@ -17,7 +17,7 @@ Tracks daily global mean temperature anomalies relative to preindustrial (1850-1
 - **Daily anomalies** -- Day-of-year traces with recent years highlighted and current month shaded
 - **Daily temperatures** -- Absolute temperature version of the above
 - **Monthly projection** -- Historical monthly averages for the current month with regression-based projection
-- **Annual prediction** -- Historical annual means and current-year prediction from a 6-feature linear regression model (year, prior year anomaly, observed ENSO, forecast ENSO, trailing 30-day anomaly, YTD anomaly). Trained on 1950-present excluding volcanic years (1982-83, 1991-93). Uncertainty interval from a Monte Carlo over the multi-model ENSO forecast ensemble. See [PROJECTION_METHODOLOGY.md](PROJECTION_METHODOLOGY.md) for full details.
+- **Annual prediction** -- Historical annual means and current-year prediction from a 6-feature linear regression model (year, prior year anomaly, observed ENSO, forecast ENSO, trailing 30-day anomaly, YTD anomaly). Trained on 1950-present excluding volcanic years (1982-83, 1991-93). Uncertainty interval from a Monte Carlo over the multi-model ENSO forecast ensemble. See [PROJECTION_METHODOLOGY.md](PROJECTION_METHODOLOGY.md) for full details. An open-circle marker shows an experimental second projection built from five C3S seasonal forecast systems (`src/gsat_hybrid.py`), run alongside the regression for comparison.
 - **Projection evolution** -- How the annual prediction has changed day by day, with uncertainty band and star markers for ENSO forecast updates
 - **Anomaly heatmap** -- Year x day-of-year heatmap of temperature anomalies
 - **Temperature heatmap** -- Year x day-of-year heatmap of absolute temperatures
@@ -75,6 +75,7 @@ In static mode (the default on phones) the pre-rendered images cover the default
 | CFS v2 ensemble plume | NOAA CPC | ENSO forecasts (40 rolling ensemble members) |
 | NMME multi-model ensemble | NOAA CPC | ENSO forecasts (6 models) |
 | C3S seasonal forecasts | Copernicus CDS | ENSO forecasts (9 models) |
+| C3S seasonal forecasts, global-mean 2 m temperature (5 systems, hindcasts from 1993) | Copernicus CDS | Experimental annual projection |
 | CanSIPS forecasts | ECCC MSC Datamart | ENSO forecasts (2 models, 12-month leads) |
 | ONI (Oceanic Nino Index) | NOAA CPC | Observed ENSO state |
 | RONI (Relative ONI) | NOAA CPC | Observed ENSO state, warming-adjusted |
@@ -150,6 +151,8 @@ climate-dashboard/
 │   ├── enso_plots.py               # ENSO Plotly plots + cards + multi-model integration
 │   ├── enso_obs.py                 # Monthly SOI / trade-wind / warm-water-volume fetch + parse
 │   ├── annual_prediction_mc.py     # Monte Carlo over ENSO ensemble for prediction CI
+│   ├── gsat_hybrid.py              # Experimental annual projection from C3S seasonal forecasts
+│   ├── c3s_gsat.py                 # Monthly C3S global-mean 2 m temperature download (CDS)
 │   ├── ec46_skill.py               # EC46 forecast-vs-observed skill plot
 │   ├── enso_skill.py               # ENSO plume forecast-vs-observed skill plots
 │   ├── models_vs_obs.py            # CMIP ensemble loading, obs fetching, plots, cards

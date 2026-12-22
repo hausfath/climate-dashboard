@@ -225,6 +225,43 @@ forecast-verification passes in August 2026; the shared-offset error term,
 the t-multiplier, the narrowing cap, the coarse-grid climatology fix, and
 the fetch gates all originate from that review.
 
+## Experimental: projection from C3S seasonal forecasts
+
+The annual panel also shows an open-circle marker labelled "C3S hybrid (experimental)". It is a second, independent projection that runs alongside the regression so the two can be compared. The 2027 value is computed and saved but not shown on the dashboard; that will be reviewed in early April 2027. It does not feed the summary card, the ranking probabilities or the projection history. Code: `src/gsat_hybrid.py` (projection), `src/c3s_gsat.py` (downloads), `data/gsat_forecast/` (inputs and outputs).
+
+**Inputs.** Monthly forecasts of global-mean 2 m temperature and Niño 3.4 SST from five systems in the [Copernicus Climate Change Service seasonal multi-system](https://climate.copernicus.eu/seasonal-forecasts) (CDS dataset `seasonal-monthly-single-levels`): ECMWF SEAS5 (system 51), Météo-France (9), CMCC (4), ECCC GEM5.2-NEMO (5) and NCEP CFSv2 (2). Each gives six monthly leads from a start on the 1st; new starts are published around the 10th. Hindcast starts from 1993 are held as ensemble means.
+
+**Method.** For each system:
+
+1. *Calibrate the six forecast months.* Remove the hindcast drift for that start month and lead, then regress the observed anomaly on the model anomaly and on the observed anomaly of the month before the start. The fit uses target months up to December of the previous year only, so it is fixed within a calendar year.
+2. *Complete the year.* Months after the sixth lead come from a statistical model fitted to ERA5 from 1950: quadratic trend, volcanic response and Niño 3.4 passed through an exponential kernel with an 8-month mean lag. The system's own calibrated Niño 3.4 forecast drives the ENSO term and is extended past the sixth lead by a lag regression on its last value and the value six months earlier. The gap between the last forecast months and this model is carried forward and decays on two timescales.
+3. *Average.* The annual value is the day-weighted mean of observed months, forecast months and completion months, matching how the observed annual mean is computed.
+
+The published value is the equal-weight mean over systems (at least three required).
+
+**Interval.** ± twice the root-mean-square error of a walk-forward hindcast at the same issue month, pooled over a three-month window. In that hindcast every projection from 2005 on uses only data and calibration available at the time. The interval covered 94% of 323 hindcast projections; 13 of the 19 misses were for 2023.
+
+**Hindcast skill.** Root-mean-square error of the annual mean, °C, anomalies relative to 1850–1900, against the same statistical model run without the dynamical forecasts:
+
+| Projection issued | Target years | C3S hybrid | Statistical model alone |
+|---|---|---|---|
+| September–December of the year before | 2007–2025 | 0.065 | 0.082 |
+| January–March | 2005–2025 | 0.053 | 0.071 |
+| April–June | 2005–2025 | 0.036 | 0.062 |
+| July–September | 2005–2025 | 0.025 | 0.033 |
+| October–December | 2006–2025 | 0.010 | 0.014 |
+
+Against a monthly-resolution emulation of the regression described above, the hybrid's error was 27–40% lower for January–June issues and about the same from July. That is the reason for trialling it.
+
+**Caveats.**
+- About 21 target years is a small sample, and 2023 dominates the pooled errors. Only the April–June gain is statistically clear.
+- Hindcasts are re-forecasts made with today's systems, and ERA5, the verifying record, shares a model with ECMWF. Verifying against JRA-3Q weakens the gains by 3–13 percentage points.
+- A system that changes version is dropped until its new hindcast is added.
+- The choice of five systems was made after seeing results for a wider set. The NMME models diluted skill when averaged in; DWD's hindcast has almost no tropical warming trend; UKMO, JMA and BOM have no continuous record over 2017–2025 on CDS.
+- The current start month is taken from the forecast systems until it has been fully observed.
+
+Contains modified Copernicus Climate Change Service information; neither the European Commission nor ECMWF is responsible for any use made of it.
+
 ## Limitations
 
 1. **Linearity.** The regression assumes linear feature–response

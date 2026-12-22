@@ -83,6 +83,7 @@ THEME_CONFIG = {
         },
         'historical_color': '#0f9d94',
         'prediction_color': '#d94f2e',
+        'hybrid_color': '#6b5bd2',
         'ytd_color': '#e8890c',
         'mtd_color': '#e8890c',
         'card_color': 'light',
@@ -114,6 +115,7 @@ THEME_CONFIG = {
         },
         'historical_color': '#4ecdc4',
         'prediction_color': '#ff6b4a',
+        'hybrid_color': '#a99bff',
         'ytd_color': '#ff9f43',
         'mtd_color': '#ff9f43',
         'card_color': 'dark',
@@ -1296,6 +1298,32 @@ def final_month_annual(df: pd.DataFrame):
         return None
 
 
+def _hybrid_projection(year: int) -> dict | None:
+    """Latest C3S hybrid projection for ``year`` (experimental shadow of the
+    regression projection), or None if there is none or the year is held back."""
+    try:
+        from src.gsat_hybrid import displayed
+        h = displayed(year)
+        return h if h and np.isfinite(h['hybrid']) and np.isfinite(h['sigma']) else None
+    except Exception:
+        return None
+
+
+def _hybrid_caption(year) -> list:
+    """Caption sentence for the experimental C3S hybrid projection."""
+    h = _hybrid_projection(year)
+    if not h:
+        return []
+    return [". Open circle: experimental projection from ",
+            html.A("C3S seasonal forecasts",
+                   href="https://climate.copernicus.eu/seasonal-forecasts",
+                   target="_blank", rel="noopener"),
+            f" ({h['n_systems']:.0f} systems calibrated on their hindcasts, completed "
+            f"to December with a statistical model): ",
+            html.B(f"{h['hybrid']:.2f} ±{2 * h['sigma']:.2f}°C"),
+            ", ± twice the hindcast error at this time of year."]
+
+
 def create_annual_prediction_plot(df: pd.DataFrame, enso_df: pd.DataFrame = None, dark_mode: bool = False) -> go.Figure:
     """
     Create a plot showing historical annual temperatures and 2026 prediction.
@@ -1558,6 +1586,27 @@ def create_annual_prediction_plot(df: pd.DataFrame, enso_df: pd.DataFrame = None
             hovertemplate=f'{current_year} Prediction<br>%{{y:.2f}}°C (+{up:.2f}/-{down:.2f}°C)<extra></extra>'
         ))
 
+    # Experimental shadow projection from C3S seasonal forecasts (src/gsat_hybrid).
+    # Drawn half a year to the right so the two error bars don't overlap.
+    hybrid = _hybrid_projection(current_year)
+    if hybrid:
+        fig.add_trace(go.Scatter(
+            x=[current_year + 0.5],
+            y=[hybrid['hybrid']],
+            mode='markers',
+            name=(f"{current_year} C3S hybrid (experimental): "
+                  f"{hybrid['hybrid']:.2f} ±{2 * hybrid['sigma']:.2f}°C"),
+            legendrank=3,
+            marker=dict(color=theme['hybrid_color'], size=11, symbol='circle-open',
+                        line=dict(width=2.5)),
+            error_y=dict(type='data', array=[2 * hybrid['sigma']], visible=True,
+                         color=theme['hybrid_color'], thickness=2, width=6),
+            hovertemplate=(f"{current_year} C3S hybrid (experimental)<br>"
+                           f"%{{y:.2f}}°C ±{2 * hybrid['sigma']:.2f}°C<br>"
+                           f"{hybrid['n_systems']:.0f} systems, start {hybrid['init']}"
+                           "<extra></extra>")
+        ))
+
     # Add 1.5°C reference line
     fig.add_hline(y=1.5, line_dash="dash", line_color=theme['threshold_color'], opacity=0.7,
                   annotation_text="1.5°C", annotation_position="right")
@@ -1570,8 +1619,11 @@ def create_annual_prediction_plot(df: pd.DataFrame, enso_df: pd.DataFrame = None
         y_candidates.append(prediction_2026['ub'])
     if len(current_year_data) > 0:
         y_candidates.append(ytd_anomaly)
+    if hybrid:
+        y_candidates.append(hybrid['hybrid'] + 2 * hybrid['sigma'])
     y_lo = min(y_candidates) - 0.08
-    y_hi = max(y_candidates) + 0.15
+    # a third legend row needs more headroom to stay clear of the 1.5°C line
+    y_hi = max(y_candidates) + (0.27 if hybrid else 0.15)
 
     # Layout
     fig.update_layout(
@@ -2853,7 +2905,8 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
                                     if stats.get('annual_rank_range')
                                     and stats['annual_rank_range'] != stats['annual_rank']
                                     else ""))
-                                  if stats.get('annual_rank') else "")],
+                                  if stats.get('annual_rank') else ""),
+                                 *_hybrid_caption(stats['current_year'])],
                         csv_href='/assets/data/annual_prediction.csv'),
             ),
             L.panel(f"{stats['current_year']} ranking probabilities",

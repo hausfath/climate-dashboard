@@ -258,6 +258,13 @@ def export_annual_prediction(df: pd.DataFrame, enso_df=None) -> None:
         down = float(np.asarray(proj.error_y["arrayminus"])[0])
         extra["projection_lo_c"] = extra["projected_c"] - down
         extra["projection_hi_c"] = extra["projected_c"] + up
+    hyb = next((t for t in fig.data if "C3S hybrid" in (t.name or "")), None)
+    if hyb is not None:
+        half = float(np.asarray(hyb.error_y["array"])[0])
+        extra["year"] = int(np.floor(hyb.x[0]))
+        extra["c3s_hybrid_c"] = float(hyb.y[0])
+        extra["c3s_hybrid_lo_c"] = float(hyb.y[0]) - half
+        extra["c3s_hybrid_hi_c"] = float(hyb.y[0]) + half
     if extra:
         out = pd.concat([out, pd.DataFrame([extra])], ignore_index=True)
     _write(out, "annual_prediction.csv",
@@ -267,7 +274,14 @@ def export_annual_prediction(df: pd.DataFrame, enso_df=None) -> None:
             "Projection: regression on year, prior-year anomaly, observed/"
             "forecast ENSO, trailing-30-day and year-to-date anomalies; the "
             "lo/hi interval is a 95% Monte Carlo range over the ENSO "
-            "multi-model ensemble plus regression residuals."])
+            "multi-model ensemble plus regression residuals.",
+            *([] if hyb is None else [
+            "c3s_hybrid: experimental projection from C3S seasonal forecasts of "
+            "global-mean 2 m temperature (ECMWF, Meteo-France, CMCC, ECCC, NCEP; "
+            "calibrated on hindcasts, completed to December with a statistical "
+            "model); lo/hi are +/- 2 x the walk-forward hindcast RMSE (2005-2025) "
+            "at the same issue month. Generated using Copernicus Climate Change "
+            "Service information."])])
 
 
 def export_rank_probabilities(stats: dict) -> None:

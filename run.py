@@ -40,6 +40,25 @@ def update_ec46_forecast(force: bool = False) -> None:
         logger.error(f"Failed to fetch EC46 forecast: {e}")
 
 
+def update_gsat_hybrid(fetch: bool = True) -> None:
+    """Fetch any newly published C3S start (global-mean 2 m temperature) and
+    recompute the hybrid annual projection. Never raises: the dashboard
+    simply omits the shadow marker when the history file is missing."""
+    try:
+        if fetch:
+            from src.c3s_gsat import update as fetch_c3s_gsat
+            added = fetch_c3s_gsat()
+            if added:
+                logger.info("C3S GSAT: new starts for %s", ", ".join(added))
+        from src.gsat_hybrid import HIDDEN_YEARS, update as update_projection
+        out = update_projection()
+        for _, r in out[~out["target_year"].isin(HIDDEN_YEARS)].iterrows():
+            logger.info("C3S hybrid projection %d: %.2f +/- %.2f C (start %s, %d systems)",
+                        r["target_year"], r["hybrid"], 2 * r["sigma"], r["init"], r["n_systems"])
+    except Exception as e:
+        logger.error(f"C3S hybrid annual projection failed: {e}")
+
+
 def update_enso_forecasts(force: bool = False) -> None:
     """Fetch multi-model ENSO forecasts (CFS, NMME, C3S, IRI) and observed data."""
     enso_root = str(Path(__file__).parent / "ENSO")
@@ -235,6 +254,12 @@ def update_data(force: bool = False, ec46: bool = True) -> None:
         update_enso_observations(force=force)
     except Exception as e:
         logger.error(f"ENSO coupling observations update failed: {e}")
+
+    # Experimental annual projection from C3S seasonal forecasts (shadow line
+    # on the annual projection plot). New starts are published around the
+    # 10th; on other days only the cheap recompute runs.
+    logger.info("Updating C3S hybrid annual projection...")
+    update_gsat_hybrid()
 
     # Fetch ECMWF EC46 global-mean GSAT forecast (drives the daily-anomaly
     # plot's 46-day forecast tail). The scheduled runs pass ec46=False and
