@@ -1,5 +1,5 @@
 # This year vs every year since 1982 — daily RONI (relative Nino 3.4)
-# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-22
+# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-23
 # RONI: Nino 3.4 anomaly minus the tropical-mean (20S-20N) SST anomaly, scaled by L'Heureux et al. monthly factors.
 # Anomalies vs centered 30-year day-of-year climatologies (the ONI convention: each year measured against its own era, windows clamped at the record edges, current year excluded), so the warming trend is removed and years compare as ENSO states.
 # Feb 29 values are mapped to day-of-year 59 (Feb 28) so years align.
@@ -16416,8 +16416,8 @@ date,year,day_of_year,anomaly_c
 2026-12-03,2026,337,2.928
 2026-12-04,2026,338,2.919
 2026-12-05,2026,339,2.940
-2026-12-06,2026,340,2.972
-2026-12-07,2026,341,3.004
+2026-12-06,2026,340,2.965
+2026-12-07,2026,341,2.957
 2026-12-08,2026,342,2.940
 2026-12-09,2026,343,2.896
 2026-12-10,2026,344,2.931
