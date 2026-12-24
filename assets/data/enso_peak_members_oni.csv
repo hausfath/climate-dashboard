@@ -1,5 +1,5 @@
 # Forecast peak intensity — ONI (Nino 3.4): each ensemble member's Jul 2026-Feb 2027 peak
-# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-23
+# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-24
 # peak_c: the member's maximum monthly value over Jul 2026-Feb 2027, using observed values for completed months and the forecast after them; peak_month: when it occurs; peak_observed: True when the forecast never exceeds the observed peak. Members must run through at least Dec 2026 to be included; a member whose forecast ends in Dec can miss a Jan-Feb peak.
 # Dashboard statistics weight every model equally regardless of ensemble size.
 # All values in degrees Celsius unless a column says otherwise. Load with pandas.read_csv(..., comment='#').
@@ -126,28 +126,28 @@ BOM,ens_118,3.9545,2027-01,False
 BOM,ens_119,4.0041,2026-12,False
 BOM,ens_120,4.0377,2026-12,False
 CFSv2,ens_E3_001,3.2500,2026-10,True
-CFSv2,ens_E3_002,3.3673,2027-01,False
+CFSv2,ens_E3_002,3.2500,2026-10,True
 CFSv2,ens_E3_003,3.2500,2026-10,True
 CFSv2,ens_E3_004,3.2500,2026-10,True
 CFSv2,ens_E3_005,3.2500,2026-10,True
-CFSv2,ens_E3_006,3.2500,2026-10,True
+CFSv2,ens_E3_006,3.3673,2027-01,False
 CFSv2,ens_E3_007,3.2500,2026-10,True
 CFSv2,ens_E3_008,3.2500,2026-10,True
 CFSv2,ens_E3_009,3.2500,2026-10,True
 CFSv2,ens_E3_010,3.2500,2026-10,True
-CFSv2,ens_E3_011,3.3991,2027-01,False
-CFSv2,ens_E3_012,3.2628,2027-01,False
+CFSv2,ens_E3_011,3.2500,2026-10,True
+CFSv2,ens_E3_012,3.2500,2026-10,True
 CFSv2,ens_E3_013,3.2500,2026-10,True
-CFSv2,ens_E3_014,3.3153,2027-01,False
-CFSv2,ens_E3_015,3.2500,2026-10,True
-CFSv2,ens_E3_016,3.2500,2026-10,True
+CFSv2,ens_E3_014,3.2500,2026-10,True
+CFSv2,ens_E3_015,3.3991,2027-01,False
+CFSv2,ens_E3_016,3.2628,2027-01,False
 CFSv2,ens_E3_017,3.2500,2026-10,True
-CFSv2,ens_E3_018,3.2500,2026-10,True
-CFSv2,ens_E3_019,3.4100,2027-01,False
+CFSv2,ens_E3_018,3.3153,2027-01,False
+CFSv2,ens_E3_019,3.2500,2026-10,True
 CFSv2,ens_E3_020,3.2500,2026-10,True
 CFSv2,ens_E3_021,3.2500,2026-10,True
 CFSv2,ens_E3_022,3.2500,2026-10,True
-CFSv2,ens_E3_023,3.2500,2026-10,True
+CFSv2,ens_E3_023,3.4100,2027-01,False
 CFSv2,ens_E3_024,3.2500,2026-10,True
 CFSv2,ens_E3_025,3.2500,2026-10,True
 CFSv2,ens_E3_026,3.2500,2026-10,True
