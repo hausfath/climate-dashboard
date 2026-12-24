@@ -522,6 +522,9 @@ def create_daily_anomalies_plot(df: pd.DataFrame, dark_mode: bool = False) -> go
             fig.add_trace(go.Scatter(
                 x=list(fc_doy) + list(fc_doy[::-1]),
                 y=list(ec46_anom['t2m_p95']) + list(ec46_anom['t2m_p5'][::-1]),
+                # Explicit mode: Plotly defaults to lines+markers below 20
+                # points, which the year-end cut reaches from late December.
+                mode='lines',
                 fill='toself', fillcolor=band_outer,
                 line=dict(width=0), hoverinfo='skip',
                 name=f'EC46 5–95th %ile', showlegend=False,
@@ -529,6 +532,7 @@ def create_daily_anomalies_plot(df: pd.DataFrame, dark_mode: bool = False) -> go
             fig.add_trace(go.Scatter(
                 x=list(fc_doy) + list(fc_doy[::-1]),
                 y=list(ec46_anom['t2m_p75']) + list(ec46_anom['t2m_p25'][::-1]),
+                mode='lines',
                 fill='toself', fillcolor=band_inner,
                 line=dict(width=0), hoverinfo='skip',
                 name=f'EC46 25–75th %ile', showlegend=False,
@@ -1913,6 +1917,7 @@ def create_projection_history_plot(df: pd.DataFrame, dark_mode: bool = False) ->
         x=pd.concat([history['date'], history['date'][::-1]]),
         y=pd.concat([history['prediction'] + 2*history['uncertainty'],
                      (history['prediction'] - 2*history['uncertainty'])[::-1]]),
+        mode='lines',   # default adds markers below 20 points (early January)
         fill='toself',
         fillcolor=_hex_to_rgba(theme['prediction_color'], 0.13),
         line=dict(color='rgba(0,0,0,0)'),
