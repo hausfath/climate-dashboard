@@ -12,6 +12,7 @@ import logging
 from pathlib import Path
 from datetime import datetime
 from functools import reduce
+from urllib.error import HTTPError
 
 import numpy as np
 import pandas as pd
@@ -33,8 +34,8 @@ OBS_CACHE = DATA_DIR / 'combined_obs_1981_2010.csv'
 
 # ── Observational data source URLs ────────────────────────────────────────────
 GISTEMP_URL = 'https://data.giss.nasa.gov/gistemp/tabledata_v4/GLB.Ts+dSST.txt'
-def _noaa_url():
-    return f'https://www.ncei.noaa.gov/access/monitoring/climate-at-a-glance/global/time-series/globe/land_ocean/tavg/1/0/1850-{datetime.today().year}/data.csv'
+def _noaa_url(end_year: int):
+    return f'https://www.ncei.noaa.gov/access/monitoring/climate-at-a-glance/global/time-series/globe/land_ocean/tavg/1/0/1850-{end_year}/data.csv'
 HADCRUT5_URL = 'https://www.metoffice.gov.uk/hadobs/hadcrut5/data/HadCRUT.5.2.0.0/analysis/diagnostics/HadCRUT.5.2.0.0.analysis.summary_series.global.monthly.csv'
 BERKELEY_URL = 'https://storage.googleapis.com/berkeley-earth-temperature-hr/global/Global_TAVG_monthly.txt'
 
@@ -312,7 +313,16 @@ def _import_gistemp() -> pd.DataFrame:
 
 def _import_noaa() -> pd.DataFrame:
     """Import NOAA GlobalTemp."""
-    df = pd.read_csv(_noaa_url(), skiprows=5, names=['date', 'noaa'])
+    # NCEI returns 404 for an end year with no data yet, which lasts from 1
+    # January until the January value posts in mid-February.
+    year = datetime.today().year
+    try:
+        df = pd.read_csv(_noaa_url(year), skiprows=5, names=['date', 'noaa'])
+    except HTTPError as e:
+        if e.code != 404:
+            raise
+        logger.info(f"NOAA: nothing published for {year} yet, using {year - 1}")
+        df = pd.read_csv(_noaa_url(year - 1), skiprows=5, names=['date', 'noaa'])
     df['year']  = df['date'].astype(str).str[:4].astype(int)
     df['month'] = df['date'].astype(str).str[4:6].astype(int)
     df['noaa']  = pd.to_numeric(df['noaa'], errors='coerce')

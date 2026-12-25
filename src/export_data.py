@@ -118,17 +118,18 @@ def export_timeseries(df: pd.DataFrame) -> None:
 def export_year_context(df: pd.DataFrame) -> None:
     """'The year in context' panel: era envelopes + highlighted years
     (+ the EC46 forecast tail on the anomaly variant)."""
-    from src.dashboard import (ERA_BANDS, THEME_CONFIG, _ec46_anomalize,
+    from src.dashboard import (_ec46_anomalize,
                                _load_ec46_forecast,
-                               adjust_anomalies_to_preindustrial)
+                               adjust_anomalies_to_preindustrial,
+                               era_bands, highlight_years)
 
-    years_hl = sorted(THEME_CONFIG["light"]["highlight_colors"])
+    years_hl = highlight_years(df)
     adj = adjust_anomalies_to_preindustrial(df)
 
     for mode, data, col in (("anomaly", adj, "anomaly"),
                             ("absolute", df, "temperature")):
         out = pd.DataFrame(index=pd.RangeIndex(1, 367, name="day_of_year"))
-        for start, end in ERA_BANDS:
+        for start, end in era_bands(df):
             era = data[(data["year"] >= start) & (data["year"] <= end)]
             grouped = era.groupby("day_of_year")[col]
             out[f"era_{start}_{end}_p05"] = (grouped.quantile(0.05)
@@ -242,12 +243,17 @@ def export_annual_prediction(df: pd.DataFrame, enso_df=None) -> None:
     obs = next((t for t in fig.data if (t.name or "") == "Observed"), None)
     ytd = next((t for t in fig.data if "YTD" in (t.name or "")), None)
     proj = next((t for t in fig.data if "projection" in (t.name or "")), None)
+    # 31 December only: the finished year replaces the YTD and projection markers
+    done = next((t for t in fig.data if "all days observed" in (t.name or "")), None)
     if obs is None or len(obs.x) < 30:
         raise RuntimeError("annual prediction figure missing Observed trace")
 
     out = pd.DataFrame({"year": np.asarray(obs.x, dtype=int),
                         "annual_mean_c": np.asarray(obs.y, dtype=float)})
     extra = {}
+    if done is not None:
+        extra["year"] = int(done.x[0])
+        extra["annual_mean_c"] = float(done.y[0])
     if ytd is not None:
         extra["year"] = int(ytd.x[0])
         extra["ytd_mean_c"] = float(ytd.y[0])

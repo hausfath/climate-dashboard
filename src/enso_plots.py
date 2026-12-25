@@ -356,6 +356,7 @@ def compute_enso_cards(forecast_df, oni_df, obs_df=None, index_mode="oni"):
                     # Raw values for hero/KPI binding (avoid re-parsing strings)
                     cards["peak_val"] = float(peak_val)
                     cards["peak_month_label"] = peak_date.strftime('%b %Y')
+                    cards["peak_label"] = "Forecast peak"
 
                     peak_tm = peak_row["target_month"]
                     tm_members = members_used[members_used["target_month"] == peak_tm]
@@ -368,6 +369,27 @@ def compute_enso_cards(forecast_df, oni_df, obs_df=None, index_mode="oni"):
                             q25 = _weighted_quantile(vals[valid], weights[valid], 0.25)
                             q75 = _weighted_quantile(vals[valid], weights[valid], 0.75)
                             cards["max_change_range"] = f"25th\u201375th: {q25:+.1f} to {q75:+.1f}\u00b0C ({label_short})"
+
+                    # Once the event is decaying, the largest month still ahead
+                    # is not its peak: report the observed peak instead.
+                    if (obs_df is not None and not obs_df.empty
+                            and obs_col in obs_df.columns):
+                        o = obs_df.dropna(subset=[obs_col]).copy()
+                        o["date"] = pd.to_datetime(o["date"])
+                        o = o[o["date"] > o["date"].max() - pd.DateOffset(months=9)]
+                        o = o[np.sign(o[obs_col]) == np.sign(peak_val)]
+                        if not o.empty:
+                            top = o.loc[o[obs_col].abs().idxmax()]
+                            if abs(top[obs_col]) >= max(0.5, abs(peak_val)):
+                                when = top["date"].strftime("%b %Y")
+                                cards.update(
+                                    peak_passed=True, peak_label="Observed peak",
+                                    peak_val=float(top[obs_col]),
+                                    peak_month_label=when,
+                                    max_change_str=f"{top[obs_col]:+.1f}°C in {when}",
+                                    max_change_range=(
+                                        f"Highest month ahead: {peak_val:+.1f}°C "
+                                        f"in {peak_date.strftime('%b %Y')} ({label_short})"))
         except Exception as e:
             logger.warning(f"Error computing ENSO peak forecast: {e}")
 
@@ -1419,7 +1441,17 @@ NINO_REGION_LABELS = {
 _NINO_HIGHLIGHTS = {
     2015: {'light': '#2a7fa8', 'dark': '#7cc7e8', 'label_doy': 330},
     1997: {'light': '#6c5ce7', 'dark': '#a29bfe', 'label_doy': 285},
+    # drawn as the current year until 2027 data arrive
+    2026: {'light': '#1f2430', 'dark': '#ffffff', 'label_doy': 300},
 }
+
+
+def nino_highlight_years(hist_df) -> list[int]:
+    """Highlighted reference years, excluding the current (red) year."""
+    cur = int(hist_df['date'].dt.year.max())
+    return sorted(y for y in _NINO_HIGHLIGHTS if y < cur)
+
+
 _NINO_MONTH_STARTS = [1, 32, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335]
 _NINO_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul",
                 "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -1521,7 +1553,7 @@ def create_nino34_daily_years(hist_df, dark_mode=False, index_mode="oni",
                  else 'rgba(251, 250, 247, 0.75)'))
     for yr, hl in _NINO_HIGHLIGHTS.items():
         g = df[df['year'] == yr]
-        if g.empty:
+        if g.empty or yr == cur_year:
             continue
         i = int(np.argmax(g['doy'].values > hl['label_doy']))
         fig.add_annotation(
@@ -1661,7 +1693,8 @@ def era_relative_monthly(obs: pd.DataFrame, col: str = "nino34_anom") -> pd.Seri
     return pd.Series(out).sort_index()
 
 
-def _record_peak(index_mode: str) -> tuple[float, str] | tuple[None, None]:
+def _record_peak(index_mode: str,
+                 event_year: int | None = None) -> tuple[float, str] | tuple[None, None]:
     """Peak observed MONTHLY value of this index and an event label.
 
     ONI: NOAA CPC's monthly Niño 3.4 (the same series the plume and
@@ -1670,15 +1703,23 @@ def _record_peak(index_mode: str) -> tuple[float, str] | tuple[None, None]:
     bar than the fixed 1991–2020 baseline). Until 2026-09-10 this used our
     own daily OISSTv2.1 box mean instead, which ran ~0.09 °C warmer than
     CPC's product for Nov 2015 (2.86 vs 2.77 here). RONI uses NOAA's scaled
-    monthly rNINO3.4 as published."""
+    monthly rNINO3.4 as published.
+
+    ``event_year``: only months before July of that year count, so the event
+    being forecast is never compared with itself."""
+    def before_event(o):
+        if event_year is None:
+            return o
+        return o[o["year"] * 100 + o["month"] < event_year * 100 + PEAK_START_MONTH]
+
     try:
         if index_mode == "roni":
-            obs = pd.read_csv(OBSERVED_DIR / "rnino_monthly.csv")
+            obs = before_event(pd.read_csv(OBSERVED_DIR / "rnino_monthly.csv"))
             i = obs["rnino34"].idxmax()
             val = float(obs.loc[i, "rnino34"])
             yr, mo = int(obs.loc[i, "year"]), int(obs.loc[i, "month"])
         else:
-            obs = pd.read_csv(OBSERVED_DIR / "nino34_monthly.csv")
+            obs = before_event(pd.read_csv(OBSERVED_DIR / "nino34_monthly.csv"))
             monthly = era_relative_monthly(obs, "nino34_anom")
             p = monthly.idxmax()
             val = float(monthly.max())
@@ -1702,8 +1743,16 @@ def create_enso_peak_lollipop(forecast_df, dark_mode=False,
 
     peaks = compute_member_peaks(forecast_df, index_mode)
     if peaks.empty:
-        fig.update_layout(title=f"No {meta['short']} forecast data available",
-                          template=theme["template"])
+        # Normal each spring: the last peak window is fully observed and no
+        # forecast yet reaches the following December.
+        text = (f"No {meta['short']} forecast data available"
+                if forecast_df is None or forecast_df.empty else
+                "No forecast currently covers an upcoming El Niño peak season.<br>"
+                "This panel returns when the seasonal models reach next December.")
+        fig.update_layout(template=theme["template"], height=460,
+                          xaxis=dict(visible=False), yaxis=dict(visible=False))
+        fig.add_annotation(text=text, x=0.5, y=0.5, xref="paper", yref="paper",
+                           showarrow=False, font=dict(size=15, color=theme["text_color"]))
         return fig
 
     year = int(peaks["year"].iloc[0])
@@ -1715,7 +1764,7 @@ def create_enso_peak_lollipop(forecast_df, dark_mode=False,
     wmedian = _weighted_quantile(vals, w, 0.50)
     p10 = _weighted_quantile(vals, w, 0.10)
     p90 = _weighted_quantile(vals, w, 0.90)
-    rec_val, rec_label = _record_peak(index_mode)
+    rec_val, rec_label = _record_peak(index_mode, year)
 
     fg_soft = '#9a958d' if dark_mode else '#8a857c'
     hist_color = '#e4572e' if dark_mode else '#d94f25'

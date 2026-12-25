@@ -80,6 +80,7 @@ THEME_CONFIG = {
             2024: '#e8890c',
             2025: '#d64541',
             2026: '#6c5ce7',
+            2027: '#1f2430',
         },
         'historical_color': '#0f9d94',
         'prediction_color': '#d94f2e',
@@ -112,6 +113,7 @@ THEME_CONFIG = {
             2024: '#ff9f43',
             2025: '#ff6b6b',
             2026: '#a29bfe',
+            2027: '#ffffff',
         },
         'historical_color': '#4ecdc4',
         'prediction_color': '#ff6b4a',
@@ -282,6 +284,14 @@ def _hex_to_rgba(hex_color: str, alpha: float) -> str:
     return s  # fall back to whatever we got
 
 
+def year_is_complete(df: pd.DataFrame) -> bool:
+    """True on the one day a year when the latest observation is 31 December
+    and no day of that year is missing."""
+    last = df['date'].max()
+    n = int((df['date'].dt.year == last.year).sum())
+    return (last.month, last.day) == (12, 31) and n == last.dayofyear
+
+
 def create_time_series_plot(df: pd.DataFrame, dark_mode: bool = False,
                             resolution: str = 'daily',
                             enso_removed: bool = False) -> go.Figure:
@@ -308,6 +318,7 @@ def create_time_series_plot(df: pd.DataFrame, dark_mode: bool = False,
         yearly = (df_adj.groupby(df_adj['date'].dt.year)['anomaly']
                   .agg(['mean', 'size']))
         cur_year = int(yearly.index.max())
+        year_done = year_is_complete(df_adj)
         complete = yearly[(yearly['size'] >= 360) & (yearly.index < cur_year)]
 
         fig.add_trace(go.Scatter(
@@ -323,16 +334,16 @@ def create_time_series_plot(df: pd.DataFrame, dark_mode: bool = False,
         fig.add_trace(go.Scatter(
             x=[cur_year], y=[ytd],
             mode='markers',
-            name=f'{cur_year} year-to-date',
+            name=f'{cur_year}' if year_done else f'{cur_year} year-to-date',
             marker=dict(size=9, symbol='circle-open',
                         color=theme['rolling_color'],
                         line=dict(width=2)),
-            hovertemplate=f'{cur_year} year-to-date{rm_tag}: '
+            hovertemplate=f"{cur_year}{'' if year_done else ' year-to-date'}{rm_tag}: "
                           '%{y:.2f}°C<extra></extra>'
         ))
         fig.add_annotation(
             x=cur_year, y=ytd,
-            text=f"{cur_year} YTD<br>{ytd:.2f}°C",
+            text=f"{cur_year}{'' if year_done else ' YTD'}<br>{ytd:.2f}°C",
             font=dict(size=12, color=theme['rolling_color']),
             showarrow=False, xanchor='left', xshift=10, align='left',
         )
@@ -422,9 +433,9 @@ def get_recent_month_bounds(df: pd.DataFrame) -> tuple:
 def _add_era_envelopes(fig: go.Figure, df: pd.DataFrame, value_col: str,
                        theme: dict) -> None:
     """Replace per-year background spaghetti with 5–95th percentile envelopes
-    for each era in ERA_BANDS. Percentiles are computed per day-of-year and
+    for each era in era_bands(df). Percentiles are computed per day-of-year and
     lightly smoothed so the bands read as clean shapes."""
-    for (start, end), fill, line in zip(ERA_BANDS,
+    for (start, end), fill, line in zip(era_bands(df),
                                         theme['era_band_colors'],
                                         theme['era_line_colors']):
         era = df[(df['year'] >= start) & (df['year'] <= end)]
@@ -444,10 +455,43 @@ def _add_era_envelopes(fig: go.Figure, df: pd.DataFrame, value_col: str,
         ))
 
 
+# Used for a year with no entry in THEME_CONFIG['highlight_colors'], so a new
+# year is always drawn even before it is given a color of its own.
+_FALLBACK_YEAR_COLORS = {'light': ['#7a4a1e', '#0b6fc2'], 'dark': ['#ffe45c', '#4aa8ff']}
+
+
+def _first_highlight_year(df: pd.DataFrame) -> int:
+    """2023 through the end of 2026; from 1 January 2027 the current calendar
+    year and the two before it, to keep the chart readable."""
+    year = max(int(df['year'].max()), pd.Timestamp.today().year)
+    return 2023 if year < 2027 else year - 2
+
+
+def highlight_years(df: pd.DataFrame) -> list[int]:
+    """Years drawn as individual lines on the "year in context" charts."""
+    return [y for y in range(_first_highlight_year(df), int(df['year'].max()) + 1)
+            if (df['year'] == y).any()]
+
+
+def era_bands(df: pd.DataFrame) -> list[tuple[int, int]]:
+    """ERA_BANDS with the last one ending the year before the first individual
+    line, so a year that loses its line joins the band instead of vanishing."""
+    return ERA_BANDS[:-1] + [(ERA_BANDS[-1][0], _first_highlight_year(df) - 1)]
+
+
+def _year_color(theme: dict, year: int) -> str:
+    colors = theme['highlight_colors']
+    if year in colors:
+        return colors[year]
+    mode = 'dark' if theme['card_color'] == 'dark' else 'light'
+    spare = _FALLBACK_YEAR_COLORS[mode]
+    return spare[(year - max(colors) - 1) % len(spare)]
+
+
 def create_daily_anomalies_plot(df: pd.DataFrame, dark_mode: bool = False) -> go.Figure:
     """
     Create a plot of daily temperature anomalies by day of year relative to preindustrial.
-    Highlights years from 2023 onward and shades the most recent month.
+    Highlights the most recent years (highlight_years) and shades the most recent month.
     """
     theme = get_theme(dark_mode)
 
@@ -456,11 +500,7 @@ def create_daily_anomalies_plot(df: pd.DataFrame, dark_mode: bool = False) -> go
 
     fig = go.Figure()
 
-    # Define years to highlight (2023 onward)
-    years_to_highlight = [2023, 2024, 2025, 2026]
-
-    # Get all unique years
-    all_years = sorted(df_adj['year'].unique())
+    years_to_highlight = highlight_years(df_adj)
 
     # Get most recent month bounds for shading
     month_start, month_end = get_recent_month_bounds(df_adj)
@@ -492,9 +532,10 @@ def create_daily_anomalies_plot(df: pd.DataFrame, dark_mode: bool = False) -> go
             fig.add_trace(go.Scatter(
                 x=year_data['day_of_year'],
                 y=year_data['anomaly'],
-                mode='lines',
+                # two points or fewer draw no visible line
+                mode='lines+markers' if len(year_data) < 3 else 'lines',
                 name=str(year),
-                line=dict(color=theme['highlight_colors'][year], width=2.5),
+                line=dict(color=_year_color(theme, year), width=2.5),
                 customdata=dates,
                 hovertemplate=f'{year}<br>%{{customdata}}<br>Anomaly: %{{y:.2f}}°C<extra></extra>'
             ))
@@ -508,20 +549,22 @@ def create_daily_anomalies_plot(df: pd.DataFrame, dark_mode: bool = False) -> go
             # (fig._fullLayout.meta) for deploy verification.
             fig.update_layout(meta={"ec46_bias": ec46_anom.attrs.get("ec46_bias"),
                                     "ec46_init": str(ec46_anom['date'].iloc[0].date())})
-            current_year = int(ec46_anom['date'].iloc[0].year)
-            # The x axis is day-of-year for one calendar year: forecast days
-            # in the next year would wrap to Jan and span the whole plot.
-            ec46_anom = ec46_anom[ec46_anom['date'].dt.year == current_year]
-        if ec46_anom is not None and not ec46_anom.empty:
-            color = theme['highlight_colors'].get(
-                current_year, theme['rolling_color'])
+            # The x axis is day-of-year for one calendar year, so a forecast that
+            # crosses New Year is drawn as two pieces: the rest of this year at
+            # the right edge and the start of the next at the left edge.
+            segments = list(ec46_anom.groupby(ec46_anom['date'].dt.year))
+        else:
+            segments = []
+        for fc_year, seg in segments:
+            fc_year = int(fc_year)
+            color = _year_color(theme, fc_year)
             band_outer = _hex_to_rgba(color, 0.10)
             band_inner = _hex_to_rgba(color, 0.22)
-            fc_doy = ec46_anom['date'].dt.dayofyear
+            fc_doy = seg['date'].dt.dayofyear
 
             fig.add_trace(go.Scatter(
                 x=list(fc_doy) + list(fc_doy[::-1]),
-                y=list(ec46_anom['t2m_p95']) + list(ec46_anom['t2m_p5'][::-1]),
+                y=list(seg['t2m_p95']) + list(seg['t2m_p5'][::-1]),
                 # Explicit mode: Plotly defaults to lines+markers below 20
                 # points, which the year-end cut reaches from late December.
                 mode='lines',
@@ -531,31 +574,31 @@ def create_daily_anomalies_plot(df: pd.DataFrame, dark_mode: bool = False) -> go
             ))
             fig.add_trace(go.Scatter(
                 x=list(fc_doy) + list(fc_doy[::-1]),
-                y=list(ec46_anom['t2m_p75']) + list(ec46_anom['t2m_p25'][::-1]),
+                y=list(seg['t2m_p75']) + list(seg['t2m_p25'][::-1]),
                 mode='lines',
                 fill='toself', fillcolor=band_inner,
                 line=dict(width=0), hoverinfo='skip',
                 name=f'EC46 25–75th %ile', showlegend=False,
             ))
             # Bridge segment from last observed day to forecast day 0
-            cy_obs = df_adj[df_adj['year'] == current_year].sort_values('date')
+            cy_obs = df_adj[df_adj['year'] == fc_year].sort_values('date')
             if not cy_obs.empty:
                 last_obs = cy_obs.iloc[-1]
                 fig.add_trace(go.Scatter(
                     x=[last_obs['day_of_year'], int(fc_doy.iloc[0])],
-                    y=[last_obs['anomaly'], ec46_anom['t2m_mean'].iloc[0]],
+                    y=[last_obs['anomaly'], seg['t2m_mean'].iloc[0]],
                     mode='lines',
                     line=dict(color=color, width=2.5, dash='dot'),
                     showlegend=False, hoverinfo='skip',
                 ))
-            fc_dates = ec46_anom['date'].dt.strftime('%b %-d')
+            fc_dates = seg['date'].dt.strftime('%b %-d')
             fig.add_trace(go.Scatter(
-                x=fc_doy, y=ec46_anom['t2m_mean'],
+                x=fc_doy, y=seg['t2m_mean'],
                 mode='lines',
-                name=f'{current_year} forecast (EC46)',
+                name=f'{fc_year} forecast (EC46)',
                 line=dict(color=color, width=2.5, dash='dash'),
                 customdata=fc_dates,
-                hovertemplate=(f'{current_year} forecast<br>%{{customdata}}'
+                hovertemplate=(f'{fc_year} forecast<br>%{{customdata}}'
                                '<br>Mean: %{y:.2f}°C<extra></extra>'),
             ))
 
@@ -591,16 +634,12 @@ def create_daily_anomalies_plot(df: pd.DataFrame, dark_mode: bool = False) -> go
 def create_daily_absolutes_plot(df: pd.DataFrame, dark_mode: bool = False) -> go.Figure:
     """
     Create a plot of daily absolute temperatures by day of year.
-    Highlights years from 2023 onward and shades the most recent month.
+    Highlights the most recent years (highlight_years) and shades the most recent month.
     """
     theme = get_theme(dark_mode)
     fig = go.Figure()
 
-    # Define years to highlight (2023 onward)
-    years_to_highlight = [2023, 2024, 2025, 2026]
-
-    # Get all unique years
-    all_years = sorted(df['year'].unique())
+    years_to_highlight = highlight_years(df)
 
     # Get most recent month bounds for shading
     month_start, month_end = get_recent_month_bounds(df)
@@ -612,8 +651,11 @@ def create_daily_absolutes_plot(df: pd.DataFrame, dark_mode: bool = False) -> go
         layer="below", line_width=0,
     )
     fig.add_annotation(
-        x=(month_start + month_end) / 2, y=1, yref='paper', yanchor='top',
-        text='current month', showarrow=False, yshift=-4,
+        x=(month_start + month_end) / 2, yref='paper',
+        # the legend sits at the top left, over January and February
+        **(dict(y=0, yanchor='bottom', yshift=4) if month_start < 50
+           else dict(y=1, yanchor='top', yshift=-4)),
+        text='current month', showarrow=False,
         font=dict(size=10.5, color=theme['text_dim']),
     )
 
@@ -628,9 +670,10 @@ def create_daily_absolutes_plot(df: pd.DataFrame, dark_mode: bool = False) -> go
             fig.add_trace(go.Scatter(
                 x=year_data['day_of_year'],
                 y=year_data['temperature'],
-                mode='lines',
+                # two points or fewer draw no visible line
+                mode='lines+markers' if len(year_data) < 3 else 'lines',
                 name=str(year),
-                line=dict(color=theme['highlight_colors'][year], width=2.5),
+                line=dict(color=_year_color(theme, year), width=2.5),
                 customdata=dates,
                 hovertemplate=f'{year}<br>%{{customdata}}<br>Temp: %{{y:.2f}}°C<extra></extra>'
             ))
@@ -1044,8 +1087,11 @@ def generate_ridgeline_plot(df: pd.DataFrame, output_dir: Path, dark_mode: bool 
     # Adjust anomalies to preindustrial baseline
     df_plot = adjust_anomalies_to_preindustrial(df.copy())
 
-    years = sorted(df_plot['year'].unique())
+    # A density needs a few days to be meaningful: a new year joins after 10 days
+    n_days = df_plot.groupby('year').size()
+    years = sorted(n_days[n_days >= 10].index)
     year_min, year_max = min(years), max(years)
+    current_year = df_plot['year'].max()
 
     # Data limits
     data_min = df_plot['anomaly'].min()
@@ -1101,14 +1147,13 @@ def generate_ridgeline_plot(df: pd.DataFrame, output_dir: Path, dark_mode: bool 
     for i, year in enumerate(years):
         data = df_plot[df_plot['year'] == year]['anomaly']
 
-        if len(data) < 10:
-            continue
-
         kde = gaussian_kde(data)
-        y_vals = kde(x_grid)
+        # Ridge area is proportional to the days observed. At unit area, ten
+        # days of January form a spike that covers three decades of ridges.
+        y_vals = kde(x_grid) * min(1.0, len(data) / 365)
 
         offset = (len(years) - 1 - i) * step
-        is_incomplete = (year == year_max)
+        is_incomplete = (year == current_year)
 
         plot_gradient_fill(ax_main, x_grid, y_vals, offset, i, is_incomplete)
 
@@ -1552,8 +1597,18 @@ def create_annual_prediction_plot(df: pd.DataFrame, enso_df: pd.DataFrame = None
     # entries (legend box in the empty upper-left corner) rather than in
     # annotations that would fight the line for space.
     current_year_data = annual[annual['year'] == current_year]
+    year_done = year_is_complete(df)
     if len(current_year_data) > 0:
         ytd_anomaly = current_year_data['annual_anomaly'].values[0]
+    if len(current_year_data) > 0 and year_done:
+        fig.add_trace(go.Scatter(
+            x=[current_year], y=[ytd_anomaly], mode='markers',
+            name=f'{current_year}: {ytd_anomaly:.2f}°C · all days observed',
+            legendrank=1,
+            marker=dict(color=theme['prediction_color'], size=12, symbol='circle'),
+            hovertemplate=f'{current_year}<br>%{{y:.2f}}°C · all days observed<extra></extra>'
+        ))
+    elif len(current_year_data) > 0:
         fig.add_trace(go.Scatter(
             x=[current_year],
             y=[ytd_anomaly],
@@ -1565,7 +1620,7 @@ def create_annual_prediction_plot(df: pd.DataFrame, enso_df: pd.DataFrame = None
         ))
 
     # Add prediction with error bar for current year
-    if prediction_2026:
+    if prediction_2026 and not year_done:
         up = prediction_2026['ub'] - prediction_2026['predicted']
         down = prediction_2026['predicted'] - prediction_2026['lb']
         half = (prediction_2026['ub'] - prediction_2026['lb']) / 2
@@ -1574,7 +1629,7 @@ def create_annual_prediction_plot(df: pd.DataFrame, enso_df: pd.DataFrame = None
             y=[prediction_2026['predicted']],
             mode='markers',
             name=(f"{current_year} projection: "
-                  f"{prediction_2026['predicted']:.2f} ±{half:.2f}°C"),
+                  f"{prediction_2026['predicted']:.2f} ±{max(half, 0.01):.2f}°C"),
             legendrank=2,
             marker=dict(color=theme['prediction_color'], size=12, symbol='circle'),
             error_y=dict(
@@ -1909,6 +1964,8 @@ def create_projection_history_plot(df: pd.DataFrame, dark_mode: bool = False) ->
         return fig
 
     current_year = df['year'].max()
+    # One or two points draw no visible line on 1-2 January
+    line_mode = 'lines+markers' if len(history) < 3 else 'lines'
 
     fig = go.Figure()
 
@@ -1929,7 +1986,7 @@ def create_projection_history_plot(df: pd.DataFrame, dark_mode: bool = False) ->
     fig.add_trace(go.Scatter(
         x=history['date'],
         y=history['prediction'],
-        mode='lines',
+        mode=line_mode,
         name=f'{current_year} Projection',
         line=dict(color=theme['prediction_color'], width=2.5),
         hovertemplate='%{x|%b %d}<br>Projection: %{y:.2f}°C<extra></extra>'
@@ -1939,7 +1996,7 @@ def create_projection_history_plot(df: pd.DataFrame, dark_mode: bool = False) ->
     fig.add_trace(go.Scatter(
         x=history['date'],
         y=history['ytd_anomaly'],
-        mode='lines',
+        mode=line_mode,
         name=f'{current_year} YTD',
         line=dict(color=theme['ytd_color'], width=2, dash='dot'),
         hovertemplate='%{x|%b %d}<br>YTD: %{y:.2f}°C<extra></extra>'
@@ -2009,21 +2066,33 @@ def create_projection_history_plot(df: pd.DataFrame, dark_mode: bool = False) ->
 
     # Direct end-of-line labels replace the legend
     last_row = history.sort_values('date').iloc[-1]
+    # When the two lines end close together, stack the labels apart
+    gap = last_row['prediction'] - last_row['ytd_anomaly']
+    close = abs(gap) < 0.12 * (y_max - y_min)
+    anchor_proj, anchor_ytd = (('middle', 'middle') if not close
+                               else ('bottom', 'top') if gap >= 0
+                               else ('top', 'bottom'))
     fig.add_annotation(
         x=last_row['date'], y=last_row['prediction'],
         text=f"projection<br>{last_row['prediction']:.2f}°C",
         font=dict(size=11.5, color=theme['prediction_color']),
-        showarrow=False, xanchor='left', xshift=8, align='left',
+        yanchor=anchor_proj, showarrow=False, xanchor='left', xshift=8, align='left',
     )
     fig.add_annotation(
         x=last_row['date'], y=last_row['ytd_anomaly'],
         text=f"YTD<br>{last_row['ytd_anomaly']:.2f}°C",
         font=dict(size=11.5, color=theme['ytd_color']),
-        showarrow=False, xanchor='left', xshift=8, align='left',
+        yanchor=anchor_ytd, showarrow=False, xanchor='left', xshift=8, align='left',
     )
 
+    xaxis = dict(title='', tickformat='%b %d')
+    first = history['date'].min()
+    if (history['date'].max() - first).days < 30:
+        # Early January: hold a one-month axis so ticks stay on whole days
+        xaxis['range'] = [first - pd.Timedelta(hours=12), first + pd.Timedelta(days=30)]
+
     fig.update_layout(
-        xaxis=dict(title='', tickformat='%b %d'),
+        xaxis=xaxis,
         yaxis=dict(
             title='Temperature anomaly (°C)',
             range=[y_min - y_padding, y_max + y_padding]
@@ -2393,7 +2462,9 @@ def create_statistics_cards(df: pd.DataFrame) -> dict:
         'month_rank_range': month_rank_range_str,
         'current_year': current_year,
         'annual_prediction': f"{annual_pred:+.2f}°C" if annual_pred is not None else "N/A",
-        'annual_error': f"±{2*annual_err:.2f}°C",
+        # floor at the display precision: "±0.00" would claim no uncertainty
+        'annual_error': f"±{max(2*annual_err, 0.01):.2f}°C",
+        'year_complete': year_is_complete(df),
         'annual_rank': annual_rank_str,
         'annual_rank_range': annual_rank_range_str,
         'annual_rank_probs': annual_rank_probs,
@@ -2713,7 +2784,7 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
                 oni_valid.loc[oni_valid['oni'].idxmax(), 'date']).year)
             rec_start = int(pd.to_datetime(oni_valid['date']).dt.year.min())
             peak = _enso_cards['peak_val']
-            if peak > rec_max:
+            if peak > rec_max and not _enso_cards.get('peak_passed'):
                 _enso_record_note = (
                     f" The median peak ({peak:+.1f}°C) would exceed the highest "
                     f"ONI observed since {rec_start} ({rec_max:+.1f}°C in "
@@ -2726,7 +2797,15 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
         logger.warning(f"Could not compute ENSO record note: {e}")
 
     # ── Temperature tab ─────────────────────────────────────────────────────
-    if stats.get('annual_prediction', 'N/A') != 'N/A':
+    if stats.get('year_complete') and stats.get('annual_rank'):
+        _rank = stats['annual_rank']
+        temp_headline = [
+            f"{stats['current_year']} averaged ",
+            html.Span(stats['annual_prediction'].lstrip('+'), className="num"),
+            " above preindustrial, the ",
+            f"{'' if _rank == '1st' else _rank + ' '}warmest year in ERA5.",
+        ]
+    elif stats.get('annual_prediction', 'N/A') != 'N/A':
         temp_headline = [
             "This year is on track for ",
             html.Span([
@@ -2742,6 +2821,13 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
         "The projection combines the observed year so far with the ENSO "
         "multi-model ensemble and is refreshed every morning from ERA5.",
     ]
+    if stats.get('year_complete'):
+        temp_lede = [
+            f"Every day of {stats['current_year']} is now in the ERA5 record "
+            "(1940–present); the latest days are preliminary and may be revised "
+            f"slightly. The {int(stats['current_year']) + 1} projection starts "
+            "with the first day of January data.",
+        ]
 
     _enso_state_label, _enso_state_val, _enso_state_when = L.split_enso_state(
         _enso_cards.get('current_state', 'N/A'))
@@ -2762,6 +2848,7 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
                               else 'La Niña' if _nino_daily['nino34_30d'] <= -0.5
                               else 'Neutral')
 
+    _days_in = f"{stats['month_days']} day{'' if stats['month_days'] == 1 else 's'}"
     temp_kpis = L.kpi_row([
         L.kpi(f"Latest day · {stats['latest_date']}", stats['latest_anomaly'],
               ([html.Span(stats['daily_rank'], className='rank'),
@@ -2773,12 +2860,12 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
               [stats['month_prediction'],
                html.Small(f" {stats['month_error']}")],
               ([(f"all {stats['month_days']} days · rank " if stats.get('month_complete')
-                 else f"{stats['month_days']} days in · est. rank "),
+                 else f"{_days_in} in · est. rank "),
                 html.Span(stats['month_rank'], className='rank')] +
                ([f" ({stats['month_rank_range']})"]
                 if stats.get('month_rank_range')
                 and stats['month_rank_range'] != stats['month_rank'] else [])
-               if stats.get('month_rank') else [f"{stats['month_days']} days in"]),
+               if stats.get('month_rank') else [f"{_days_in} in"]),
               href='#sec-projection',
               title=f"Jump to section 02 · Where {stats['current_year']} is heading"),
         L.kpi("365-day mean", stats.get('rolling_365') or "N/A",
@@ -2795,7 +2882,8 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
     ])
 
     tab_global = html.Div(id='tab-content-global', children=[
-        L.hero(f"{stats['current_year']} Annual Projection", temp_headline,
+        L.hero(f"{stats['current_year']} · complete" if stats.get('year_complete')
+               else f"{stats['current_year']} Annual Projection", temp_headline,
                temp_lede, right=L.temp_rank_strip(stats)),
         temp_kpis,
         L.section("01", "Right now", "ERA5 daily · 1940–present",
@@ -2903,9 +2991,12 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
                         img_id='annual-prediction-img',
                         img_src='/assets/images/annual_prediction_dark.png',
                         graph_id='annual-prediction', graph_height=460,
-                        caption=[f"Projected {stats['current_year']}: ",
-                                 html.B(f"{stats['annual_prediction']} {stats['annual_error']}"),
-                                 ((f" — est. rank {stats['annual_rank']}" +
+                        caption=[(f"{stats['current_year']} (all days observed): "
+                                  if stats.get('year_complete')
+                                  else f"Projected {stats['current_year']}: "),
+                                 html.B(stats['annual_prediction'] if stats.get('year_complete')
+                                        else f"{stats['annual_prediction']} {stats['annual_error']}"),
+                                 ((f" — {'' if stats.get('year_complete') else 'est. '}rank {stats['annual_rank']}" +
                                    (f" ({stats['annual_rank_range']})"
                                     if stats.get('annual_rank_range')
                                     and stats['annual_rank_range'] != stats['annual_rank']
@@ -2974,13 +3065,29 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
                         img_id='ridgeline-img',
                         img_src='/assets/images/ridgeline_dark.png',
                         caption=["Each ridge is one year's daily anomalies; the "
-                                 "current year is dashed."],
+                                 "current year is dashed and scaled by the "
+                                 "share of the year observed so far."],
                         csv_href='/assets/data/timeseries_daily.csv'),
                 style={'maxWidth': '880px', 'margin': '0 auto'}),
         ], section_id='sec-history'),
     ])
 
     # ── ENSO tab ────────────────────────────────────────────────────────────
+    def _nino_highlight_caption() -> list:
+        """Opening of the year-lines caption, naming the highlighted past years.
+        1997 and 2015 (plus 2026 once it is a past year) have the highest
+        July-December means in this record, in both ONI and RONI."""
+        try:
+            from src.enso_plots import nino_highlight_years
+            yrs = nino_highlight_years(_nino_history_df)
+        except Exception:
+            yrs = [1997, 2015]
+        names = f"{', '.join(map(str, yrs[:-1]))} and {yrs[-1]}"
+        count = {2: 'two', 3: 'three'}.get(len(yrs), str(len(yrs)))
+        return ["Gray: every other year. ", html.B(names),
+                f", the {count} strongest developing El Niños in this record, "
+                "highlighted. "]
+
     def _enso_hero_parts(roni_on: bool):
         """Kicker, headline, lede for the ENSO hero, per index mode."""
         cards = _enso_cards_roni if roni_on else _enso_cards
@@ -3003,17 +3110,30 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
                   else f"La Niña Watch · {idx_name}" if state.startswith('La Niña')
                   else f"ENSO Forecast · {idx_name}")
 
-        if peak_val is not None and state.startswith('El Niño'):
+        fading = (peak_val is not None and not cards.get('peak_passed')
+                  and ((state.startswith('El Niño') and peak_val < 0.5)
+                       or (state.startswith('La Niña') and peak_val > -0.5)))
+        if fading:
+            headline = [
+                f"{state} is fading; the ensemble points to ",
+                html.Span(f"{peak_val:+.1f} °C", className="num"),
+                f" by {peak_month}.",
+            ]
+        elif peak_val is not None and state.startswith('El Niño'):
             word = ("A major" if peak_val >= 2.0 else
                     "A moderate" if peak_val >= 1.0 else "A weak")
             headline = [
-                f"{word} El Niño is under way, forecast to peak near ",
+                (f"{word} El Niño is past its peak of "
+                 if cards.get('peak_passed') else
+                 f"{word} El Niño is under way, forecast to peak near "),
                 html.Span(f"{peak_val:+.1f} °C", className="num"),
                 f" in {peak_month}.",
             ]
         elif peak_val is not None and state.startswith('La Niña'):
             headline = [
-                "La Niña conditions, forecast to reach ",
+                ("La Niña conditions, past their peak of "
+                 if cards.get('peak_passed') else
+                 "La Niña conditions, forecast to reach "),
                 html.Span(f"{peak_val:+.1f} °C", className="num"),
                 f" in {peak_month}.",
             ]
@@ -3092,9 +3212,10 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
                 if _enso_state_val else "N/A")),
               value_id='enso-card-1-value', sub_id='enso-card-1-sub',
               href='#sec-daily-nino', title='Jump to section 01 · Right now'),
-        L.kpi("Forecast peak", _enso_cards.get('max_change_str', 'N/A'),
+        L.kpi(_enso_cards.get('peak_label', 'Forecast peak'),
+              _enso_cards.get('max_change_str', 'N/A'),
               _enso_cards.get('max_change_range', 'N/A'),
-              value_id='enso-card-2-value', sub_id='enso-card-2-sub',
+              label_id='enso-card-2-label', value_id='enso-card-2-value', sub_id='enso-card-2-sub',
               href='#sec-plume', title='Jump to section 02 · The forecast'),
         L.kpi(_pvs_label, _pvs_value, _pvs_sub,
               label_id='enso-card-3-label', value_id='enso-card-3-value',
@@ -3183,11 +3304,8 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
                               'flexWrap': 'wrap'}),
                     caption=html.Span(
                         id='nino34-daily-caption',
-                        children=["Gray: every other year. ",
-                                  html.B("1997 and 2015"),
-                                  ", the two strongest developing El Niños "
-                                  "in this record, highlighted. Anomalies "
-                                  "are vs centered 30-year day-of-year "
+                        children=[*_nino_highlight_caption(),
+                                  "Anomalies are vs centered 30-year day-of-year "
                                   "climatologies (the ONI convention, "
                                   "current year excluded), so the warming "
                                   "trend is removed. Category bands are ONI "
@@ -4371,6 +4489,7 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
     @app.callback(
         [Output('enso-card-1-value', 'children'),
          Output('enso-card-1-sub', 'children'),
+         Output('enso-card-2-label', 'children'),
          Output('enso-card-2-value', 'children'),
          Output('enso-card-2-sub', 'children'),
          Output('enso-card-3-label', 'children'),
@@ -4430,6 +4549,7 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
         return (
             value,
             sub,
+            cards.get('peak_label', 'Forecast peak'),
             cards.get('max_change_str', 'N/A'),
             cards.get('max_change_range', 'N/A'),
             pvs_label,
@@ -4517,9 +4637,7 @@ def create_dashboard(df: pd.DataFrame) -> Dash:
     def update_nino34_daily_caption(region, roni_on, display):
         region = 'nino34' if roni_on else (region or 'nino34')
         display = 'anomaly' if roni_on else (display or 'anomaly')
-        base = ["Gray: every other year. ", html.B("1997 and 2015"),
-                ", the two strongest developing El Niños in this record, "
-                "highlighted. "]
+        base = _nino_highlight_caption()
         if display == 'absolute':
             base.append("Raw daily box-mean SST (OISSTv2.1); the seasonal "
                         "cycle is retained, so lines follow the annual "

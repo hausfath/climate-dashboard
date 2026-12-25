@@ -39,7 +39,11 @@ INIT = INIT_YEAR * 12 + INIT_MONTH - 1                           # absolute mont
 ALL_END, NMME_END = INIT + C3S_LEADS - 1, INIT + NMME_LEADS - 1
 
 
-def obs_window(code, onset_year=INIT_YEAR):
+# Year the El Niño developed: January-May starts belong to the event of the year before.
+EVENT_YEAR = INIT_YEAR if INIT_MONTH >= 6 else INIT_YEAR - 1
+
+
+def obs_window(code, onset_year=EVENT_YEAR):
     """hit_rates season code -> absolute month indices. 'SOND' = Sep–Dec of the onset year, 'DJF' = Dec–Feb,
     'MAM1' = Mar–May of the following year, 'ON0' = Oct–Nov of the onset year."""
     d = code[-1] if code[-1].isdigit() else None

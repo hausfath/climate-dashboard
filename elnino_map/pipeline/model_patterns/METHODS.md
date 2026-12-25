@@ -202,5 +202,6 @@ September bundle exactly (seasonal fields and metrics to 0, grid files and `regi
   and process.py failed). It now takes the shortest per-model horizon. (2) `make_hit_grid.model_txt` crashed on a
   row with a window in range but no test region (N & central India, Jun–Aug 2027); such rows read as no check.
 - **Not refreshed.** P(2027 warmest) extract is still the 17 Nov operational forecast (ONI 93.5 %, RONI 94.1 %).
-- **Known limit for January.** `windows.obs_window` anchors every window on the start year, so a January 2027
-  start would read "DJF" as Dec 2027–Feb 2028. The event year needs to be pinned before the next refresh.
+- **January starts (fixed 24 Dec 2026).** `windows.obs_window` used to anchor every window on the start year, so a
+  January 2027 start would have read "DJF" as Dec 2027–Feb 2028. Windows are now anchored on `EVENT_YEAR`, the year
+  the El Niño developed: the start year for June–December starts, the year before for January–May starts.
