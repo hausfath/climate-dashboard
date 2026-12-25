@@ -1,5 +1,5 @@
 # This year vs every year since 1982 — daily Nino 4 absolute SST
-# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-24
+# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-25
 # Raw daily box-mean SST (degC), seasonal cycle retained.
 # Feb 29 values are mapped to day-of-year 59 (Feb 28) so years align.
 # Source: NOAA OISST v2.1 daily box means.
@@ -16417,8 +16417,8 @@ date,year,day_of_year,sst_c
 2026-12-05,2026,339,29.968
 2026-12-06,2026,340,29.944
 2026-12-07,2026,341,29.945
-2026-12-08,2026,342,30.002
-2026-12-09,2026,343,29.933
+2026-12-08,2026,342,29.979
+2026-12-09,2026,343,29.952
 2026-12-10,2026,344,29.867
 2026-12-11,2026,345,29.911
 2026-12-12,2026,346,29.851
@@ -16433,3 +16433,4 @@ date,year,day_of_year,sst_c
 2026-12-21,2026,355,29.837
 2026-12-22,2026,356,29.796
 2026-12-23,2026,357,29.765
+2026-12-24,2026,358,29.707
