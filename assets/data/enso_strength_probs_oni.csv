@@ -1,5 +1,5 @@
 # ENSO strength probabilities by season — ONI (Nino 3.4)
-# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-29
+# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2026-12-30
 # Model-weighted category probabilities (percent) per overlapping 3-month season, from the multi-model ensemble; observed months are blended into seasonal means where available.
 # Categories use ONI event thresholds (0.5/1.0/1.5/2.0 degC).
 # n_models: number of forecast systems contributing to that season.
@@ -10,7 +10,7 @@ DJF 2027,2027-01,100.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,11
 JFM 2027,2027-02,99.23,0.77,0.00,0.00,0.00,0.00,0.00,0.00,0.00,13
 FMA 2027,2027-03,88.37,10.54,1.09,0.00,0.00,0.00,0.00,0.00,0.00,13
 MAM 2027,2027-04,60.07,27.02,12.14,0.77,0.00,0.00,0.00,0.00,0.00,13
-AMJ 2027,2027-05,24.03,21.81,30.69,17.22,6.25,0.00,0.00,0.00,0.00,6
-MJJ 2027,2027-06,16.67,13.33,22.22,27.36,12.92,7.50,0.00,0.00,0.00,6
-JJA 2027,2027-07,8.33,11.67,16.53,21.11,24.86,5.83,10.00,1.67,0.00,6
-JAS 2027,2027-08,10.00,10.00,6.67,13.12,32.92,6.04,11.25,8.75,1.25,4
+AMJ 2027,2027-05,24.03,21.39,31.11,17.22,6.25,0.00,0.00,0.00,0.00,6
+MJJ 2027,2027-06,16.67,13.33,21.81,27.36,13.33,7.50,0.00,0.00,0.00,6
+JJA 2027,2027-07,8.33,11.67,15.28,21.53,25.69,5.83,10.00,1.67,0.00,6
+JAS 2027,2027-08,10.00,10.00,6.67,12.50,32.92,6.67,11.25,8.75,1.25,4
