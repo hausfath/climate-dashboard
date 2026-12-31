@@ -313,7 +313,14 @@ def create_combined_enso_dataset(output_path: Path) -> pd.DataFrame:
     # Fetch all data sources
     oni_df = fetch_oni_data()
     hadisst_df = fetch_hadisst_data()
-    iri_df = fetch_iri_forecasts()
+    # The IRI table only adds future months. Observed ONI is what the ENSO-removed
+    # series needs, so an IRI outage must not stop this file being written (their
+    # SSL certificate expired on 2026-12-25 and froze timeseries_daily.csv).
+    try:
+        iri_df = fetch_iri_forecasts()
+    except Exception as e:
+        logger.warning(f"IRI forecasts unavailable, continuing without them: {e}")
+        iri_df = pd.DataFrame()
 
     # Start with HadISST as base (oldest data)
     combined = hadisst_df.copy()
