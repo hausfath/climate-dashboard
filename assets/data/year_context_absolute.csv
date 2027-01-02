@@ -1,5 +1,5 @@
 # Recent years vs the historical range — daily absolute temperatures by day of year (ERA5)
-# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2027-01-01
+# Climate Dashboard (https://github.com/hausfath/climate-dashboard) — regenerated daily; this file: 2027-01-02
 # Rows are day-of-year; era columns are the 5th/95th percentile envelope per era (7-day smoothed); year columns are the highlighted recent years.
 # Absolute global mean 2m temperature.
 # Source: ECMWF ERA5 via Copernicus Climate Pulse.
@@ -368,6 +368,6 @@ day_of_year,era_1940_1979_p05,era_1940_1979_p95,era_1980_1999_p05,era_1980_1999_
 361,11.5928,12.1515,11.9574,12.4409,12.2462,13.3292,13.0795,13.6298
 362,11.5763,12.1307,11.9529,12.4280,12.2378,13.3439,13.1312,13.6328
 363,11.5537,12.1046,11.9415,12.3963,12.2414,13.3475,13.1392,13.6585
-364,11.5431,12.0981,11.9467,12.3921,12.2485,13.3525,13.1138,13.6628
-365,11.5297,12.0877,11.9374,12.3846,12.2539,13.3545,13.0463,
+364,11.5431,12.0981,11.9467,12.3921,12.2485,13.3525,13.1138,13.6655
+365,11.5297,12.0877,11.9374,12.3846,12.2539,13.3545,13.0463,13.6323
 366,11.5251,12.0712,11.9224,12.3760,12.2537,13.3554,,
